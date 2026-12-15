@@ -166,7 +166,7 @@ async function seedsFor(riot, platform, group, page) {
 
 /** One seed player → records for all 10 players of each of their new games. */
 async function crawlSeed(riot, route, seed, items, bud, seen, opt, stats) {
-  const ids = await riot(route, `/lol/match/v5/matches/by-puuid/${seed}/ids?queue=420&type=ranked&start=0&count=20`);
+  const ids = await riot(route, `/lol/match/v5/matches/by-puuid/${seed}/ids?queue=420&type=ranked&start=0&count=20&startTime=${Math.floor((Date.now() - opt.maxAgeDays * 86400000) / 1000)}`);
   bud.used++;
   const fresh = ids.filter((id) => !seen.has(hash(id)));
   stats.skipped += ids.length - fresh.length;

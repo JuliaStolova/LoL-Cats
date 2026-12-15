@@ -312,9 +312,9 @@ export async function handleBuilds(request, store) {
   const url = new URL(request.url);
   const op = url.searchParams.get('op') || 'champ';
   if (op === 'status') {
-    const s = (await store.get('state')) || {};
+    const [s, beat] = await Promise.all([store.get('state').then((x) => x || {}), store.get('heartbeat').catch(() => null)]);
     return json({ lastRun: s.lastRun || null, lastData: s.lastData || null, totals: s.totals || { records: 0, seeds: 0 }, perBracket: s.perBracket || {},
-      regions: Object.keys(s.regions || {}), lastErrors: s.lastErrors || [] }, 200, 'public, max-age=60');
+      regions: Object.keys(s.regions || {}), lastErrors: s.lastErrors || [], heartbeat: beat }, 200, 'public, max-age=30');
   }
   if (op === 'champ') {
     const id = url.searchParams.get('id') || '';

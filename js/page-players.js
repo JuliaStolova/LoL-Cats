@@ -226,6 +226,7 @@
     const finish = (profile, matches, getTimeline) => {
       const solo = profile.ranks?.find((r) => r.queueType === 'RANKED_SOLO_5x5') || profile.ranks?.find((r) => r.queueType === 'RANKED_FLEX_SR');
       const tier = solo?.tier || 'GOLD';
+      if (solo && !profile.demo) try { localStorage.setItem('lolcats:myBracket', JSON.stringify(LC.bracketOfTier(solo.tier))); } catch {}
       const sums = matches.map((m) => LC.summarizeMatch(m, profile.account.puuid, tier)).filter((s) => s.champ);
       const counts = {};
       sums.forEach((s) => (counts[s.champ.id] = (counts[s.champ.id] || 0) + 1));

@@ -56,8 +56,8 @@
     { k: 'int', t: 'You will "go even" in lane and lose every teamfight by walking in first as the ADC.' },
   ];
   const KIND = {
-    win: { label: 'WIN', tone: 'good', emoji: '🏆' }, lose: { label: 'LOSS', tone: 'bad', emoji: '💀' },
-    int: { label: 'INT', tone: 'amber', emoji: '🤡' }, feed: { label: 'FEED', tone: 'wine', emoji: '🍗' }, troll: { label: '???', tone: 'violet', emoji: '😼' },
+    win: { label: 'WIN', tone: 'good', icon: 'trophy' }, lose: { label: 'LOSS', tone: 'bad', icon: 'skull' },
+    int: { label: 'INT', tone: 'amber', icon: 'clown' }, feed: { label: 'FEED', tone: 'wine', icon: 'drumstick' }, troll: { label: '???', tone: 'violet', icon: 'catSmirk' },
   };
 
   LC.OraclePage = function OraclePage({ main, setMain, noHero }) {
@@ -94,10 +94,10 @@
           <div className="pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-wine-400/20 blur-3xl"></div>
           <div className="relative flex flex-col items-center text-center">
             <div className="flex w-full flex-wrap items-center justify-between gap-2">
-              <${Pill}>🔮 Your oracle: <b>${c.name}</b> cat</${Pill}>
+              <${Pill}><${LC.Icon} name="orb" className="h-3.5 w-3.5"/>Your oracle: <b>${c.name}</b> cat</${Pill}>
               <div className="flex gap-1.5">
-                <${Btn} variant="ghost" className="!px-2.5 !py-1.5 text-xs" onClick=${() => { setChampId(LC.pick(LC.champions).id); setState('idle'); }}>🎲 Random cat</${Btn}>
-                <${Btn} variant="ghost" className="!px-2.5 !py-1.5 text-xs" onClick=${() => setPickerOpen(true)}>🐾 Choose</${Btn}>
+                <${Btn} variant="ghost" className="!px-2.5 !py-1.5 text-xs" onClick=${() => { setChampId(LC.pick(LC.champions).id); setState('idle'); }}><${LC.Icon} name="dice" className="h-3.5 w-3.5"/>Random cat</${Btn}>
+                <${Btn} variant="ghost" className="!px-2.5 !py-1.5 text-xs" onClick=${() => setPickerOpen(true)}><${LC.Icon} name="paw" className="h-3.5 w-3.5"/>Choose</${Btn}>
               </div>
             </div>
             <div className="my-2"><${CatAvatar} key=${c.id} champ=${c} size=${150} animated mood=${pred && state === 'shown' && pred.k === 'win' ? 'happy' : state === 'shown' ? 'smug' : 'happy'} className="anim-pop"/></div>
@@ -110,7 +110,7 @@
                 ${state === 'shaking' && html`<span className="animate-pulse font-display text-sm font-bold uppercase tracking-widest text-violet-200">The cat is thinking…</span>`}
                 ${state === 'shown' && pred && html`<span key=${pred.at} className="anim-reveal flex flex-col items-center">
                   
-                  <span className="text-3xl">${K.emoji}</span>
+                  <span className="text-violet-200"><${LC.Icon} name=${K.icon} className="h-9 w-9"/></span>
                   <span className="font-display text-2xl font-bold tracking-wider text-violet-100">${K.label}</span>
                 </span>`}
               </span>
@@ -120,8 +120,8 @@
                 className="w-full rounded-2xl border border-violet-200 bg-white px-4 py-2.5 text-center text-sm outline-none ring-violet-400 focus:ring-2 dark:border-violet-400/20 dark:bg-white/5"/>
             </div>
             <div className="mt-3 flex flex-wrap justify-center gap-2">
-              <${Btn} variant="primary" className="!px-6 !py-3 !text-base" onClick=${ask} disabled=${state === 'shaking'}>🔮 Ask the kitty</${Btn}>
-              <${Btn} onClick=${() => setMain(main === c.id ? null : c.id)}>${main === c.id ? '💔 Unset main' : '💜 Set as my main'}</${Btn}>
+              <${Btn} variant="primary" className="!px-6 !py-3 !text-base" onClick=${ask} disabled=${state === 'shaking'}><${LC.Icon} name="orb" className="h-5 w-5"/>Ask the kitty</${Btn}>
+              <${Btn} onClick=${() => setMain(main === c.id ? null : c.id)}>${main === c.id ? html`<${LC.Icon} name="brokenHeart" className="h-4 w-4"/>Unset main` : html`<${LC.Icon} name="heart" className="h-4 w-4"/>Set as my main`}</${Btn}>
             </div>
             <div className="mt-4 min-h-[5.5rem] w-full max-w-xl" aria-live="polite">
               ${state === 'shown' && pred && html`<div key=${pred.at} className="anim-rise relative rounded-3xl bg-gradient-to-br from-violet-600 to-wine-600 p-4 text-left text-white shadow-lg">
@@ -135,9 +135,9 @@
         <//>
         <div className="space-y-4">
           <${Card} className="anim-rise">
-            <${SectionTitle} icon="📜">Prophecy log</${SectionTitle}>
+            <${SectionTitle} icon="scroll">Prophecy log</${SectionTitle}>
             ${history.length ? html`<ul className="space-y-2">${history.map((h, i) => html`<li key=${h.at} className="flex items-start gap-2 text-sm">
-              <${Pill} tone=${KIND[h.k].tone} className="mt-0.5 shrink-0">${KIND[h.k].emoji} ${KIND[h.k].label}</${Pill}>
+              <${Pill} tone=${KIND[h.k].tone} className="mt-0.5 shrink-0"><${LC.Icon} name=${KIND[h.k].icon} className="h-3.5 w-3.5"/>${KIND[h.k].label}</${Pill}>
               <span className="opacity-80">${h.text}</span></li>`)}</ul>
               <div className="mt-3 flex items-center justify-between text-xs">
                 <span className="opacity-60">Kitty win rate: ${Math.round((history.filter((h) => h.k === 'win').length / history.length) * 100)}% (sounds about right)</span>
@@ -145,8 +145,8 @@
               : html`<p className="text-sm opacity-60">No prophecies yet. Be brave.</p>`}
           <//>
           <${Card} className="anim-rise">
-            <${SectionTitle} icon="🔎">Want real stats?</${SectionTitle}>
-            <p className="text-sm leading-relaxed opacity-80">The cat guesses. For real match history with scores, lead timelines and rank comparison, open the <a href="#/players" className="font-bold underline">Players</a> tab. Your most played champion becomes the site mascot. 🐾</p>
+            <${SectionTitle} icon="search">Want real stats?</${SectionTitle}>
+            <p className="text-sm leading-relaxed opacity-80">The cat guesses. For real match history with scores, lead timelines and rank comparison, open the <a href="#/players" className="font-bold underline">Players</a> tab. Your most played champion becomes the site mascot.</p>
           <//>
         </div>
       </div>

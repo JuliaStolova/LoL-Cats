@@ -38,10 +38,10 @@
     return html`<span className=${'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ' + tones[tone] + ' ' + className}>${children}</span>`;
   };
 
-  LC.Img = ({ src, alt, className = '', fallback }) => {
+  LC.Img = ({ src, alt, className = '', fallback, style, title }) => {
     const [err, setErr] = useState(false);
-    if (!src || err) return html`<div className=${'grid place-items-center bg-violet-200 font-display font-bold text-violet-700 dark:bg-violet-900 dark:text-violet-200 ' + className}>${fallback || (alt || '?')[0]}</div>`;
-    return html`<img src=${src} alt=${alt} loading="lazy" onError=${() => setErr(true)} className=${className}/>`;
+    if (!src || err) return html`<div style=${style} className=${'grid place-items-center bg-violet-200 font-display font-bold text-violet-700 dark:bg-violet-900 dark:text-violet-200 ' + className}>${fallback || (alt || '?')[0]}</div>`;
+    return html`<img src=${src} alt=${alt} title=${title} loading="lazy" onError=${() => setErr(true)} className=${className} style=${style}/>`;
   };
 
   LC.ItemIcon = ({ name, item, size = 'h-10 w-10', onClick }) => {
@@ -54,7 +54,7 @@
   };
 
   LC.SectionTitle = ({ children, sub, icon }) => html`<div className="mb-3">
-    <h2 className="flex items-center gap-2 font-display text-lg font-bold text-violet-900 sm:text-xl dark:text-violet-50">${icon && html`<span aria-hidden="true">${icon}</span>`}${children}</h2>
+    <h2 className="flex items-center gap-2 font-display text-lg font-bold text-violet-900 sm:text-xl dark:text-violet-50">${icon && (LC.ICONS?.[icon] ? html`<span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-wine-500 text-white shadow-sm"><${LC.Icon} name=${icon} className="h-[18px] w-[18px]"/></span>` : html`<span aria-hidden="true">${icon}</span>`)}${children}</h2>
     ${sub && html`<p className="text-sm text-violet-900/60 dark:text-violet-100/60">${sub}</p>`}</div>`;
 
   LC.Modal = ({ open, onClose, title, children, wide }) => {
@@ -71,7 +71,7 @@
       <div className=${'anim-pop relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl border border-violet-200/60 bg-[#fdf9ff] shadow-2xl sm:rounded-3xl dark:border-violet-400/20 dark:bg-[#1d0f26] ' + (wide ? 'max-w-5xl' : 'max-w-lg')}>
         <div className="flex items-center justify-between border-b border-violet-200/60 px-5 py-3 dark:border-violet-400/15">
           <h3 className="font-display text-lg font-bold text-violet-900 dark:text-violet-50">${title}</h3>
-          <button onClick=${onClose} className="rounded-xl p-2 text-violet-700 hover:bg-violet-100 dark:text-violet-200 dark:hover:bg-white/10" aria-label="Close">✕</button>
+          <button onClick=${onClose} className="rounded-xl p-2 text-violet-700 hover:bg-violet-100 dark:text-violet-200 dark:hover:bg-white/10" aria-label="Close"><${LC.Icon} name="x" className="h-5 w-5"/></button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">${children}</div>
       </div>
@@ -80,7 +80,7 @@
 
   LC.RoleFilter = ({ value, onChange, includeAll = true }) => html`<div className="flex flex-wrap gap-1.5">
     ${includeAll && html`<button onClick=${() => onChange('')} className=${LC.cx('rounded-full px-3 py-1 text-xs font-bold transition', !value ? 'bg-violet-600 text-white' : 'bg-violet-100 text-violet-800 hover:bg-violet-200 dark:bg-white/5 dark:text-violet-200')}>All</button>`}
-    ${LC.ROLES.map((r) => html`<button key=${r.id} onClick=${() => onChange(r.id)} className=${LC.cx('rounded-full px-3 py-1 text-xs font-bold transition', value === r.id ? 'bg-violet-600 text-white' : 'bg-violet-100 text-violet-800 hover:bg-violet-200 dark:bg-white/5 dark:text-violet-200')}>${r.emoji} ${r.label}</button>`)}
+    ${LC.ROLES.map((r) => html`<button key=${r.id} onClick=${() => onChange(r.id)} className=${LC.cx('rounded-full px-3 py-1 text-xs font-bold transition', value === r.id ? 'bg-violet-600 text-white' : 'bg-violet-100 text-violet-800 hover:bg-violet-200 dark:bg-white/5 dark:text-violet-200')}><${LC.RoleIcon} role=${r.id} className="mr-1 h-3.5 w-3.5 align-[-2px]"/>${r.label}</button>`)}
   </div>`;
 
   /** Champion picker modal with search + role filter */
@@ -103,7 +103,7 @@
           <span className="transition duration-200 group-hover:-translate-y-1 group-hover:rotate-[-4deg]"><${LC.CatAvatar} champ=${c} size=${58}/></span>
           <span className="w-full truncate text-center text-[11px] font-bold text-violet-900 dark:text-violet-100">${c.name}</span>
         </button>`)}
-        ${!list.length && html`<p className="col-span-full py-10 text-center text-sm opacity-60">No kitty with that name 😿</p>`}
+        ${!list.length && html`<p className="col-span-full py-10 text-center text-sm opacity-60">No kitty with that name</p>`}
       </div>
     <//>`;
   };

@@ -24,8 +24,8 @@
     const dark = theme === 'dark';
     return html`<button onClick=${() => setTheme(dark ? 'light' : 'dark')} aria-label=${dark ? 'Switch to light mode' : 'Switch to dark mode'} title=${dark ? 'Light mode' : 'Dark mode'}
       className="relative grid h-10 w-10 place-items-center overflow-hidden rounded-2xl bg-violet-100 text-lg transition hover:scale-105 active:scale-95 dark:bg-white/10">
-      <span className=${cx('absolute transition duration-500', dark ? 'translate-y-0 rotate-0 opacity-100' : 'translate-y-6 rotate-90 opacity-0')}>🌙</span>
-      <span className=${cx('absolute transition duration-500', dark ? '-translate-y-6 -rotate-90 opacity-0' : 'translate-y-0 rotate-0 opacity-100')}>☀️</span>
+      <span className=${cx('absolute transition duration-500', dark ? 'translate-y-0 rotate-0 opacity-100' : 'translate-y-6 rotate-90 opacity-0')}><${LC.Icon} name="moon" className="h-5 w-5"/></span>
+      <span className=${cx('absolute transition duration-500', dark ? '-translate-y-6 -rotate-90 opacity-0' : 'translate-y-0 rotate-0 opacity-100')}><${LC.Icon} name="sun" className="h-5 w-5"/></span>
     </button>`;
   }
 
@@ -78,9 +78,9 @@
     return html`<div className="fixed bottom-16 right-3 z-30 flex items-end gap-1 sm:bottom-20 sm:right-5">
       ${open && html`<div key=${quip} className="anim-pop mb-12 max-w-[190px] rounded-2xl rounded-br-sm border border-violet-200 bg-white px-3 py-2 text-xs font-semibold text-violet-900 shadow-lg dark:border-violet-400/20 dark:bg-[#2a1736] dark:text-violet-50">
         <div className="mb-0.5 flex items-center justify-between gap-2 text-[10px] font-black uppercase tracking-wider text-wine-500">${champ.name} cat
-          <button onClick=${() => setOpen(false)} aria-label="Hide speech bubble" className="opacity-50 hover:opacity-100">✕</button></div>${quip}</div>`}
+          <button onClick=${() => setOpen(false)} aria-label="Hide speech bubble" className="opacity-50 hover:opacity-100"><${LC.Icon} name="x" className="h-3.5 w-3.5"/></button></div>${quip}</div>`}
       <button onClick=${pet} aria-label=${'Pet the ' + champ.name + ' cat'} className="relative transition hover:-translate-y-1 active:scale-95">
-        ${hearts.map((h) => html`<span key=${h} className="heart pointer-events-none absolute left-1/2 top-0 text-xl">💜</span>`)}
+        ${hearts.map((h) => html`<span key=${h} className="heart pointer-events-none absolute left-1/2 top-0 text-xl text-wine-500"><${LC.Icon} name="heart" className="h-5 w-5"/></span>`)}
         <${CatAvatar} champ=${champ} size=${window.innerWidth < 640 ? 54 : 70} animated/>
       </button>
     </div>`;
@@ -95,8 +95,8 @@
 
   function Loading({ error }) {
     return html`<div className="grid min-h-screen place-items-center p-6 text-center">
-      <div><div className="loader-cat mx-auto mb-4 text-6xl">🐱</div>
-        <p className="font-display text-xl font-bold text-violet-800 dark:text-violet-100">${error ? 'The kitties got lost 😿' : 'Herding kitties from the Rift…'}</p>
+      <div><div className="loader-cat mx-auto mb-4 grid place-items-center text-violet-600 dark:text-violet-300"><${LC.Icon} name="cat" className="h-16 w-16"/></div>
+        <p className="font-display text-xl font-bold text-violet-800 dark:text-violet-100">${error ? 'The kitties got lost' : 'Herding kitties from the Rift…'}</p>
         ${error && html`<p className="mt-2 text-sm opacity-70">${String(error)}</p>`}</div>
     </div>`;
   }
@@ -121,7 +121,7 @@
         ${(page === 'oracle' || page === 'players') && html`<${LC.PlayersPage} parts=${parts} main=${main} setMain=${setMain}/>`}
       </main>
       <footer className="mx-auto max-w-7xl px-4 pb-24 text-center text-xs text-violet-900/50 dark:text-violet-100/40">
-        Made with 💜 and catnip · Data from Riot Data Dragon ${LC.version ? '(patch ' + LC.version + ')' : ''}<br/>
+        Made with <${LC.Icon} name="heart" className="h-3 w-3 align-[-1px] text-wine-400"/> and catnip · Data from Riot Data Dragon ${LC.version ? '(patch ' + LC.version + ')' : ''}<br/>
         LoL Cats isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and League of Legends are trademarks or registered trademarks of Riot Games, Inc.
       </footer>
       <${Mascot} main=${main}/>

@@ -56,30 +56,41 @@
       <div className="relative flex flex-col items-center gap-4 p-5 text-white sm:flex-row sm:p-8">
         <div className="drop-shadow-xl"><${CatAvatar} champ=${c} size=${130} animated/></div>
         <div className="text-center sm:text-left">
-          <button onClick=${() => (location.hash = '#/wiki')} className="mb-1 text-xs font-bold text-violet-200 hover:text-white">← back to the Kitty Wiki</button>
+          <button onClick=${() => (location.hash = '#/wiki')} className="mb-1 inline-flex items-center gap-1 text-xs font-bold text-violet-200 hover:text-white"><${LC.Icon} name="arrowLeft" className="h-3.5 w-3.5"/>back to the Kitty Wiki</button>
           <h1 className="font-display text-4xl font-bold sm:text-5xl">${c.name}</h1>
           <p className="text-lg capitalize text-violet-100/90">${c.title}</p>
           <div className="mt-3 flex flex-wrap justify-center gap-1.5 sm:justify-start">
-            ${c.roles.map((r) => html`<span key=${r} className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold backdrop-blur">${LC.ROLES.find((x) => x.id === r).emoji} ${LC.ROLES.find((x) => x.id === r).label}</span>`)}
+            ${c.roles.map((r) => html`<span key=${r} className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold backdrop-blur inline-flex items-center gap-1"><${LC.RoleIcon} role=${r} className="h-3.5 w-3.5"/>${LC.ROLES.find((x) => x.id === r).label}</span>`)}
             <span className="rounded-full bg-wine-500/70 px-3 py-1 text-xs font-bold">${LC.ARCH_LABEL[c.arch]}</span>
-            <span className="rounded-full bg-violet-500/70 px-3 py-1 text-xs font-bold">${c.dmg === 'AP' ? '🔮 Magic' : '⚔️ Physical'}</span>
-            <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold">Difficulty ${'🐾'.repeat(Math.max(1, Math.round((c.info?.difficulty || 5) / 3.4)))}</span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/70 px-3 py-1 text-xs font-bold"><${LC.Icon} name=${c.dmg === 'AP' ? 'wand' : 'sword'} className="h-3.5 w-3.5"/>${c.dmg === 'AP' ? 'Magic damage' : 'Physical damage'}</span>
+            <${Difficulty} value=${c.info?.difficulty || 5}/>
           </div>
         </div>
       </div>
     </div>`;
   }
 
+  /** Readable difficulty meter: 3 bars + a word, based on Riot's 1–10 difficulty. */
+  function Difficulty({ value }) {
+    const lvl = value <= 3 ? 1 : value <= 7 ? 2 : 3;
+    const word = ['Easy', 'Medium', 'Hard'][lvl - 1];
+    return html`<span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-bold" title=${`Riot difficulty ${value}/10`}>
+      Difficulty
+      <svg viewBox="0 0 34 12" className="h-3.5 w-11" aria-hidden="true">${[0, 1, 2].map((i) => html`<rect key=${i} x=${i * 12} y=${8 - i * 4} width="9" height=${4 + i * 4} rx="1.5"
+        fill=${i < lvl ? ['#6ee7b7', '#fcd34d', '#fb7185'][lvl - 1] : 'rgba(255,255,255,.28)'}/>`)}</svg>
+      <span>${word}</span></span>`;
+  }
+
   function RuneChip({ name, big }) {
     const r = LC.runeByName?.[name];
     return html`<div className="flex items-center gap-2" title=${r ? clean(r.shortDesc) : name}>
-      ${r ? html`<img src=${r.img} alt="" className=${cx('rounded-full bg-[#1d0f26] p-0.5', big ? 'h-12 w-12' : 'h-8 w-8')}/>` : html`<span className="grid h-8 w-8 place-items-center rounded-full bg-violet-200 dark:bg-white/10">✦</span>`}
+      ${r ? html`<img src=${r.img} alt="" className=${cx('rounded-full bg-[#1d0f26] p-0.5', big ? 'h-12 w-12' : 'h-8 w-8')}/>` : html`<span className="grid h-8 w-8 place-items-center rounded-full bg-violet-200 text-violet-700 dark:bg-white/10 dark:text-violet-200"><${LC.Icon} name="sparkles" className="h-4 w-4"/></span>`}
       <span className=${cx('font-bold', big ? 'text-base' : 'text-sm')}>${name}</span></div>`;
   }
 
-  function ChampList({ title, list, empty, showWhy }) {
+  function ChampList({ title, list, empty, showWhy, icon }) {
     return html`<div>
-      <div className="mb-2 text-sm font-bold">${title}</div>
+      ${title && html`<div className="mb-2 flex items-center gap-1.5 text-sm font-bold">${icon && html`<${LC.Icon} name=${icon} className="h-4 w-4 text-violet-600 dark:text-violet-300"/>`}${title}</div>`}
       ${list.length ? html`<ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">${list.map((x) => html`<li key=${x.c.id}>
         <a href=${'#/wiki/champion/' + x.c.id} className="flex items-center gap-2 rounded-2xl p-1.5 transition hover:bg-violet-100 dark:hover:bg-white/5" title=${x.why || ''}>
           <${CatAvatar} champ=${x.c} size=${36}/><span className="min-w-0"><span className="block truncate text-sm font-bold">${x.c.name}</span>
@@ -113,7 +124,7 @@
     return html`<div className="anim-rise flex flex-wrap items-center gap-1.5">
       <span className="mr-1 text-xs font-bold uppercase tracking-wider opacity-60">Role</span>
       ${roles.map((r) => { const R = LC.ROLES.find((x) => x.id === r); return html`<button key=${r} onClick=${() => setRole(r)}
-        className=${cx('rounded-full px-3 py-1.5 text-sm font-bold transition', role === r ? 'bg-violet-600 text-white shadow' : 'bg-white/70 hover:bg-violet-100 dark:bg-white/5')}>${R.emoji} ${R.label}</button>`; })}
+        className=${cx('inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold transition', role === r ? 'bg-violet-600 text-white shadow' : 'bg-white/70 hover:bg-violet-100 dark:bg-white/5')}><${LC.RoleIcon} role=${r} className="h-4 w-4"/>${R.label}</button>`; })}
     </div>`;
   }
 
@@ -122,7 +133,7 @@
     const b = LC.buildFor(c, role);
     const links = LC.statLinks(c, role);
     return html`<${Card} className="anim-rise">
-      <${SectionTitle} icon="🛍️" sub=${set ? `Riot's in-game recommended build · patch ${LC.version} · items removed from the game are filtered out`
+      <${SectionTitle} icon="bag" sub=${set ? `Riot's in-game recommended build · patch ${LC.version} · items removed from the game are filtered out`
         : sets === undefined ? 'Loading Riot’s recommended build…' : `Riot has no in-game set for ${c.name}, so this is a kitty build made from current-patch ${LC.ARCH_LABEL[c.arch].toLowerCase()} items`}>Build</${SectionTitle}>
       ${sets === undefined ? html`<${Skeleton}/>` : set ? html`<div className="space-y-3">
           ${set.start.length > 0 && html`<div><${Label}>Start</${Label}><div className="flex flex-wrap items-center gap-3">
@@ -141,7 +152,7 @@
         </div>`}
       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-violet-100 pt-3 text-sm dark:border-white/5">
         <span className="text-xs font-bold opacity-60">Live win-rate builds:</span>
-        ${links.map(([n, u]) => html`<a key=${n} href=${u} target="_blank" rel="noopener" className="rounded-full bg-violet-100 px-3 py-1 text-xs font-bold text-violet-800 hover:bg-violet-200 dark:bg-white/5 dark:text-violet-200">${n} ↗</a>`)}
+        ${links.map(([n, u]) => html`<a key=${n} href=${u} target="_blank" rel="noopener" className="rounded-full bg-violet-100 px-3 py-1 text-xs font-bold text-violet-800 hover:bg-violet-200 dark:bg-white/5 dark:text-violet-200 inline-flex items-center gap-1">${n}<${LC.Icon} name="external" className="h-3 w-3"/></a>`)}
       </div>
     <//>`;
   }
@@ -161,7 +172,7 @@
     const fallback = LC.RUNES[c.arch];
     return html`<${Card} className="anim-rise">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-        <${SectionTitle} icon="✨" sub=${pg ? `Riot's recommended rune pages, updated ${recs.date} (patch ${LC.version})` : recs === undefined ? 'Loading Riot’s rune pages…' : 'Kitty rune page'}>Runes & spells</${SectionTitle}>
+        <${SectionTitle} icon="sparkles" sub=${pg ? `Riot's recommended rune pages, updated ${recs.date} (patch ${LC.version})` : recs === undefined ? 'Loading Riot’s rune pages…' : 'Kitty rune page'}>Runes & spells</${SectionTitle}>
         ${pages && pages.length > 1 && html`<div className="flex gap-1">${pages.map((_, i) => html`<button key=${i} onClick=${() => setAlt(i)}
           className=${cx('rounded-full px-3 py-1 text-xs font-bold', alt === i ? 'bg-violet-600 text-white' : 'bg-violet-100 dark:bg-white/5')}>${i === 0 ? 'Main' : 'Alt ' + i}</button>`)}</div>`}
       </div>
@@ -194,11 +205,11 @@
 
   function PlaystyleCard({ play }) {
     const P = play.playstyleInfo;
-    const rows = [['💥', 'Damage', P.damage], ['🛡️', 'Toughness', P.durability], ['🌀', 'Crowd control', P.crowdControl], ['💨', 'Mobility', P.mobility], ['💖', 'Utility', P.utility]];
+    const rows = [['burst', 'Damage', P.damage], ['shield', 'Toughness', P.durability], ['swirl', 'Crowd control', P.crowdControl], ['wind', 'Mobility', P.mobility], ['heart', 'Utility', P.utility]];
     return html`<${Card} className="anim-rise">
-      <${SectionTitle} icon="📊" sub="Riot's official playstyle ratings">Playstyle</${SectionTitle}>
+      <${SectionTitle} icon="chart" sub="Riot's official playstyle ratings">Playstyle</${SectionTitle}>
       <ul className="space-y-2">${rows.map(([e, l, v]) => html`<li key=${l} className="flex items-center gap-2 text-sm">
-        <span className="w-32 shrink-0 font-semibold">${e} ${l}</span>
+        <span className="flex w-36 shrink-0 items-center gap-1.5 font-semibold"><span className="text-violet-600 dark:text-violet-300"><${LC.Icon} name=${e} className="h-4 w-4"/></span>${l}</span>
         <span className="flex flex-1 gap-1">${[1, 2, 3].map((i) => html`<span key=${i} className=${cx('h-2.5 flex-1 rounded-full', i <= v ? 'bg-gradient-to-r from-violet-500 to-wine-500' : 'bg-violet-100 dark:bg-white/10')}></span>`)}</span>
       </li>`)}</ul>
       ${play.tacticalInfo && html`<p className="mt-3 text-xs opacity-60">Damage type: ${{ kPhysical: 'physical', kMagic: 'magic', kMixed: 'mixed' }[play.tacticalInfo.damageType] || play.tacticalInfo.damageType}</p>`}
@@ -211,11 +222,11 @@
     const [role, setRole] = useState(c?.roles[0]);
     const { recs, sets, play } = useRiotData(c);
     useEffect(() => { setD(null); setRole(c?.roles[0]); if (c) LC.loadChampionDetail(id).then(setD).catch(() => setD(false)); window.scrollTo({ top: 0, behavior: 'smooth' }); }, [id]);
-    if (!c) return html`<${Card}>Unknown kitty 😿 <a className="font-bold underline" href="#/wiki">Back</a><//>`;
+    if (!c) return html`<${Card}>Unknown kitty. <a className="font-bold underline" href="#/wiki">Back</a><//>`;
     const plan = LC.planFor(c, role) || LC.PLAN[c.arch];
     const roles = LC.ROLE_IDS.filter((r) => c.roles.includes(r) || recs?.positions?.includes(r));
     const counters = LC.countersOf(c), good = LC.goodVs(c), syn = LC.synergyList(c);
-    const phase = [['🌱', 'Early game', plan.early, '0–14 min'], ['⚔️', 'Mid game', plan.mid, '14–25 min'], ['👑', 'Late game', plan.late, '25+ min']];
+    const phase = [['sprout', 'Early game', plan.early, '0–14 min'], ['swords', 'Mid game', plan.mid, '14–25 min'], ['crown', 'Late game', plan.late, '25+ min']];
 
     return html`<div>
       <${Hero2} c=${c}/>
@@ -225,19 +236,19 @@
           <${BuildCard} c=${c} role=${role} sets=${sets}/>
           <${RunesCard} c=${c} role=${role} recs=${recs}/>
           <${Card} className="anim-rise">
-            <${SectionTitle} icon="🗺️">How to play</${SectionTitle}>
+            <${SectionTitle} icon="map">How to play</${SectionTitle}>
             <ol className="relative space-y-3 border-l-2 border-dashed border-violet-300 pl-5 dark:border-violet-400/30">
               ${phase.map(([e, t, txt, time]) => html`<li key=${t} className="relative">
-                <span className="absolute -left-[33px] grid h-7 w-7 place-items-center rounded-full bg-white text-sm shadow dark:bg-[#2a1736]">${e}</span>
+                <span className="absolute -left-[33px] grid h-7 w-7 place-items-center rounded-full bg-white text-violet-600 shadow dark:bg-[#2a1736] dark:text-violet-300"><${LC.Icon} name=${e} className="h-4 w-4"/></span>
                 <div className="font-bold">${t} <span className="text-xs font-semibold opacity-50">${time}</span></div>
                 <p className="text-sm leading-relaxed opacity-85">${txt}</p></li>`)}
             </ol>
-            <p className="mt-3 rounded-2xl bg-violet-50 p-3 text-sm dark:bg-white/5">💡 ${LC.ROLE_TIPS[role]}</p>
+            <p className="mt-3 flex gap-2 rounded-2xl bg-violet-50 p-3 text-sm dark:bg-white/5"><span className="mt-0.5 text-amber-500"><${LC.Icon} name="bulb" className="h-4 w-4"/></span><span>${LC.ROLE_TIPS[role]}</span></p>
             ${d && d.allytips?.length > 0 && html`<div className="mt-3"><div className="mb-1 text-sm font-bold">Classic tips from Riot</div>
-              <ul className="space-y-1 text-sm opacity-85">${d.allytips.map((t, i) => html`<li key=${i} className="flex gap-2"><span>🐾</span><span>${clean(t)}</span></li>`)}</ul></div>`}
+              <ul className="space-y-1 text-sm opacity-85">${d.allytips.map((t, i) => html`<li key=${i} className="flex gap-2"><span className="mt-0.5 text-violet-500"><${LC.Icon} name="paw" className="h-3.5 w-3.5"/></span><span>${clean(t)}</span></li>`)}</ul></div>`}
           <//>
           <${Card} className="anim-rise">
-            <${SectionTitle} icon="🪄">Abilities</${SectionTitle}>
+            <${SectionTitle} icon="wand">Abilities</${SectionTitle}>
             ${d === null ? html`<div className="h-24 animate-pulse rounded-2xl bg-violet-100 dark:bg-white/5"></div>`
               : d === false ? html`<p className="text-sm opacity-60">Couldn't load abilities (offline?).</p>`
               : html`<ul className="space-y-3">
@@ -255,14 +266,14 @@
         <div className="space-y-4">
           ${play?.playstyleInfo && html`<${PlaystyleCard} play=${play}/>`}
           <${Card} className="anim-rise space-y-4">
-            <${SectionTitle} icon="⚔️">Matchups</${SectionTitle}>
-            <${ChampList} title="😾 Countered by" list=${counters} empty="No hard counters known."/>
-            <${ChampList} title="😼 Good against" list=${good} empty="Plays fair with everyone."/>
+            <${SectionTitle} icon="swords">Matchups</${SectionTitle}>
+            <${ChampList} title="Countered by" icon="catAngry" list=${counters} empty="No hard counters known."/>
+            <${ChampList} title="Good against" icon="catSmirk" list=${good} empty="Plays fair with everyone."/>
           <//>
-          <${Card} className="anim-rise"><${SectionTitle} icon="💞">Synergies</${SectionTitle}><${ChampList} title="" list=${syn} showWhy empty="A lone cat."/><//>
-          ${d && d.enemytips?.length > 0 && html`<${Card} className="anim-rise"><${SectionTitle} icon="🧠">Playing against ${c.name}</${SectionTitle}>
-            <ul className="space-y-1 text-sm opacity-85">${d.enemytips.map((t, i) => html`<li key=${i} className="flex gap-2"><span>⚠️</span><span>${clean(t)}</span></li>`)}</ul><//>`}
-          ${d && html`<${Card} className="anim-rise"><${SectionTitle} icon="📜">Lore</${SectionTitle}><p className="text-sm leading-relaxed opacity-80">${clean(d.blurb)}</p><//>`}
+          <${Card} className="anim-rise"><${SectionTitle} icon="hearts">Synergies</${SectionTitle}><${ChampList} title="" list=${syn} showWhy empty="A lone cat."/><//>
+          ${d && d.enemytips?.length > 0 && html`<${Card} className="anim-rise"><${SectionTitle} icon="eye">Playing against ${c.name}</${SectionTitle}>
+            <ul className="space-y-1 text-sm opacity-85">${d.enemytips.map((t, i) => html`<li key=${i} className="flex gap-2"><span className="mt-0.5 text-rose-500"><${LC.Icon} name="warning" className="h-4 w-4"/></span><span>${clean(t)}</span></li>`)}</ul><//>`}
+          ${d && html`<${Card} className="anim-rise"><${SectionTitle} icon="scroll">Lore</${SectionTitle}><p className="text-sm leading-relaxed opacity-80">${clean(d.blurb)}</p><//>`}
         </div>
       </div>
     </div>`;
@@ -271,17 +282,17 @@
   function ItemDetail({ id }) {
     const it = LC.itemById?.[id];
     useEffect(() => window.scrollTo({ top: 0, behavior: 'smooth' }), [id]);
-    if (!it) return html`<${Card}>Unknown item 😿 <a className="font-bold underline" href="#/wiki">Back</a><//>`;
+    if (!it) return html`<${Card}>Unknown item. <a className="font-bold underline" href="#/wiki">Back</a><//>`;
     const from = (it.from || []).map((x) => LC.itemById[x]).filter(Boolean);
     const into = (it.into || []).map((x) => LC.itemById[x]).filter(Boolean);
     const users = LC.champions.filter((c) => { const b = LC.BUILDS[c.arch]; return [b.boots, ...b.core, ...b.situational, b.support].includes(it.name); });
     return html`<div className="grid gap-4 lg:grid-cols-3">
       <${Card} className="anim-rise lg:col-span-2">
-        <button onClick=${() => (location.hash = '#/wiki')} className="mb-3 text-xs font-bold text-violet-600 hover:underline dark:text-violet-300">← back to the Kitty Wiki</button>
+        <button onClick=${() => (location.hash = '#/wiki')} className="mb-3 inline-flex items-center gap-1 text-xs font-bold text-violet-600 hover:underline dark:text-violet-300"><${LC.Icon} name="arrowLeft" className="h-3.5 w-3.5"/>back to the Kitty Wiki</button>
         <div className="flex items-center gap-4">
           <img src=${it.img} alt="" className="h-20 w-20 rounded-2xl border-4 border-amber-300 shadow-lg"/>
           <div><h1 className="font-display text-3xl font-bold">${it.name}</h1>
-            <div className="mt-1 flex flex-wrap gap-1.5"><${Pill} tone="amber">🪙 ${it.gold.total} gold</${Pill}>${it.gold.sell ? html`<${Pill}>sells for ${it.gold.sell}</${Pill}>` : null}
+            <div className="mt-1 flex flex-wrap gap-1.5"><${Pill} tone="amber"><${LC.Icon} name="coin" className="h-3.5 w-3.5"/>${it.gold.total} gold</${Pill}>${it.gold.sell ? html`<${Pill}>sells for ${it.gold.sell}</${Pill}>` : null}
               ${(it.tags || []).slice(0, 4).map((t) => html`<${Pill} key=${t} tone="wine">${t}</${Pill}>`)}</div></div>
         </div>
         ${it.plaintext && html`<p className="mt-4 font-semibold italic opacity-80">“${it.plaintext}”</p>`}
@@ -289,13 +300,13 @@
       <//>
       <div className="space-y-4">
         <${Card} className="anim-rise">
-          <${SectionTitle} icon="🧩">Recipe</${SectionTitle}>
+          <${SectionTitle} icon="puzzle">Recipe</${SectionTitle}>
           <div className="mb-1 text-xs font-bold uppercase opacity-60">Builds from</div>
           <div className="mb-3 flex flex-wrap gap-1.5">${from.length ? from.map((x) => html`<${LC.ItemIcon} key=${x.id} item=${x}/>`) : html`<span className="text-sm opacity-60">Basic item</span>`}</div>
           <div className="mb-1 text-xs font-bold uppercase opacity-60">Builds into</div>
           <div className="flex flex-wrap gap-1.5">${into.length ? into.map((x) => html`<${LC.ItemIcon} key=${x.id} item=${x}/>`) : html`<span className="text-sm opacity-60">Final item</span>`}</div>
         <//>
-        <${Card} className="anim-rise"><${SectionTitle} icon="🐱">Kitties who build it</${SectionTitle}>
+        <${Card} className="anim-rise"><${SectionTitle} icon="cat">Kitties who build it</${SectionTitle}>
           ${users.length ? html`<div className="flex flex-wrap gap-1">${users.slice(0, 18).map((c) => html`<a key=${c.id} href=${'#/wiki/champion/' + c.id} title=${c.name} className="transition hover:-translate-y-1"><${CatAvatar} champ=${c} size=${40}/></a>`)}</div>`
             : html`<p className="text-sm opacity-60">Not in any kitty core build — situational pick.</p>`}<//>
       </div>
@@ -321,20 +332,20 @@
         text="Search any champion for builds, runes, game plan, counters and synergies — or any item for its stats and recipe."/>
       <${Card} className="anim-rise mb-4">
         <div className="relative">
-          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg">🔍</span>
+          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-violet-500"><${LC.Icon} name="search" className="h-5 w-5"/></span>
           <input value=${q} onInput=${(e) => setQ(e.target.value)} onKeyDown=${onEnter} placeholder="Search Ahri, Infinity Edge, Yuumi…" aria-label="Search champions and items"
             className="w-full rounded-2xl border border-violet-200 bg-white py-3 pl-12 pr-4 text-base outline-none ring-violet-400 transition focus:ring-2 dark:border-violet-400/20 dark:bg-white/5"/>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <div className="inline-flex rounded-2xl bg-violet-100 p-1 dark:bg-white/5">
-            ${[['champions', '🐱 Champions'], ['items', '🛍️ Items'], ['all', 'All']].map(([k, l]) => html`<button key=${k} onClick=${() => setKind(k)}
-              className=${cx('rounded-xl px-3 py-1.5 text-sm font-bold transition', kind === k ? 'bg-white shadow dark:bg-violet-600' : 'opacity-70 hover:opacity-100')}>${l}</button>`)}
+            ${[['champions', 'cat', 'Champions'], ['items', 'bag', 'Items'], ['all', null, 'All']].map(([k, ic, l]) => html`<button key=${k} onClick=${() => setKind(k)}
+              className=${cx('inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-bold transition', kind === k ? 'bg-white shadow dark:bg-violet-600' : 'opacity-70 hover:opacity-100')}>${ic && html`<${LC.Icon} name=${ic} className="h-4 w-4"/>`}${l}</button>`)}
           </div>
           ${show('champions') && html`<${LC.RoleFilter} value=${role} onChange=${setRole}/>`}
         </div>
       <//>
       ${show('champions') && html`<${Card} className="anim-rise mb-4">
-        <${SectionTitle} icon="🐱" sub=${champs.length + ' kitties'}>Champions</${SectionTitle}>
+        <${SectionTitle} icon="cat" sub=${champs.length + ' kitties'}>Champions</${SectionTitle}>
         <div className="grid grid-cols-3 gap-1 xs:grid-cols-4 sm:grid-cols-6 md:grid-cols-8 xl:grid-cols-10">
           ${champs.map((c) => html`<a key=${c.id} href=${'#/wiki/champion/' + c.id} className="group flex flex-col items-center rounded-2xl p-1.5 transition hover:bg-violet-100 dark:hover:bg-white/5">
             <span className="transition duration-200 group-hover:-translate-y-1 group-hover:rotate-3"><${CatAvatar} champ=${c} size=${64}/></span>
@@ -343,11 +354,11 @@
         ${!champs.length && html`<p className="py-6 text-center text-sm opacity-60">No champion kitty found.</p>`}
       <//>`}
       ${show('items') && html`<${Card} className="anim-rise">
-        <${SectionTitle} icon="🛍️" sub=${ql ? items.length + ' items' : 'Legendary items & boots — search to see everything'}>Items</${SectionTitle}>
+        <${SectionTitle} icon="bag" sub=${ql ? items.length + ' items' : 'Legendary items & boots — search to see everything'}>Items</${SectionTitle}>
         <div className="grid grid-cols-1 gap-2 xs:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
           ${items.slice(0, 160).map((it) => html`<a key=${it.id} href=${'#/wiki/item/' + it.id} className="flex items-center gap-3 rounded-2xl border border-violet-100 p-2 transition hover:-translate-y-0.5 hover:border-violet-300 dark:border-white/5">
             <img src=${it.img} alt="" loading="lazy" className="h-10 w-10 rounded-xl"/>
-            <span className="min-w-0"><span className="block truncate text-sm font-bold">${it.name}</span><span className="text-xs opacity-60">🪙 ${it.gold.total}</span></span></a>`)}
+            <span className="min-w-0"><span className="block truncate text-sm font-bold">${it.name}</span><span className="inline-flex items-center gap-1 text-xs opacity-60"><${LC.Icon} name="coin" className="h-3 w-3"/>${it.gold.total} gold</span></span></a>`)}
         </div>
         ${!items.length && html`<p className="py-6 text-center text-sm opacity-60">${LC.offline ? 'Items need a connection to Data Dragon.' : 'No item found.'}</p>`}
       <//>`}

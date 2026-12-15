@@ -23,7 +23,9 @@
 
 ### 3. 🔎 Players & 🔮 Magic 8-Ball
 - **Player search** by Riot ID (`Name#TAG`) and region, with one-click links to **DPM.lol**, op.gg, u.gg, League of Graphs and Porofessor. DPM.lol has no public API and is behind Cloudflare, so the site links to it instead of reading from it.
-- **Match history** (when the Riot proxy is set up, see below): rank, most-played champion (whose cat becomes your mascot), and per match a kitty score for every player, team scores, CS/min, damage/min, vision/min compared with your rank's average, items, objectives, a gold-lead chart over time and "you had a lead and lost it at minute X" moments.
+- **Match history** (when the Riot proxy is set up, see below): rank, most-played champion (whose cat becomes your mascot), champion icons with their kitty, items, badges (MVP, multikills, first blood, solo kills, won lane…), an objective scoreboard (dragons with their element, voidgrubs, herald, baron, towers, inhibitors), a gold-lead chart over time, "you had a lead and lost it at minute X" moments and a kitty score for every player.
+- **You vs your rank**: CS/min, CS at 10, gold/min, damage/min, damage share, kill participation, KDA, deaths, vision and control wards compared with the average player of the same rank **and role**, for your recent games and for each single game.
+- **Playstyle tags** like *Aggressive jungler*, *Passive laner*, *Invader*, *Roamer*, *Farmer*, *Vision master*, *Splitpusher*, *Late game player*…, worked out from Riot's match data.
 - **Demo mode** shows all of this with sample data when there's no API key.
 - **Magic 8-Ball** tab: 44 rude, trolling predictions (win, lose, int, feed, or ???), told by a random cat or your **main**.
 
@@ -49,6 +51,7 @@ js/data.js          Data Dragon loader + curated roles/builds/runes/counters/syn
 js/engine.js        draft scoring, suggestions, bravery, team shuffler
 js/cat-looks.js     per-champion cat look specs
 js/cats.js          the SVG cat renderer + nav icons
+js/icons.js         the SVG icon set (no emoji anywhere)
 js/live.js          live Riot runes/spells/item sets from CommunityDragon
 js/players.js       Riot API client, match scoring, timeline analysis, demo data
 js/ui.js            shared components (cards, buttons, champion picker…)

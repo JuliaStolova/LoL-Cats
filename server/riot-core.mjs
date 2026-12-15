@@ -70,7 +70,7 @@ export async function handle(request) {
               { totalGold: p.totalGold, xp: p.xp, level: p.level, minionsKilled: p.minionsKilled, jungleMinionsKilled: p.jungleMinionsKilled }])),
             events: (f.events || []).filter((e) => keep.has(e.type)).map((e) => ({
               type: e.type, timestamp: e.timestamp, killerId: e.killerId, victimId: e.victimId, teamId: e.teamId, killerTeamId: e.killerTeamId,
-              monsterType: e.monsterType, buildingType: e.buildingType, assistingParticipantIds: e.assistingParticipantIds,
+              monsterType: e.monsterType, monsterSubType: e.monsterSubType, buildingType: e.buildingType, assistingParticipantIds: e.assistingParticipantIds,
             })),
           })),
         },

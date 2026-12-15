@@ -19,7 +19,7 @@
         const active = sel && sel.kind === 'ban' && sel.side === side && sel.idx === i;
         return html`<button key=${i} onClick=${() => (c ? onClear(i) : onSelect(i))} title=${c ? 'Remove ban: ' + c.name : 'Add ban'}
           className=${cx('relative grid h-9 w-9 place-items-center overflow-hidden rounded-full border-2 border-dashed border-violet-300 transition hover:scale-105 dark:border-violet-400/30', active && 'ring-2 ' + SIDE[side].ring)}>
-          ${c ? html`<${LC.Img} src=${c.img} alt=${c.name} className="h-full w-full grayscale"/><span className="absolute inset-0 grid place-items-center text-lg font-black text-rose-500">⁄</span>` : html`<span className="text-xs opacity-40">🚫</span>`}
+          ${c ? html`<${LC.Img} src=${c.img} alt=${c.name} className="h-full w-full grayscale"/><span className="absolute inset-0 grid place-items-center text-lg font-black text-rose-500"><${LC.Icon} name="ban" className="h-6 w-6"/></span>` : html`<span className="text-xs opacity-40">🚫</span>`}
         </button>`;
       })}
     </div>`;
@@ -47,7 +47,7 @@
               className=${cx('group flex cursor-pointer items-center gap-3 rounded-2xl border p-2 transition duration-200',
                 active ? 'border-transparent ring-2 ' + S.ring + ' ' + S.soft : 'border-violet-100 hover:border-violet-300 dark:border-white/5 dark:hover:border-violet-400/30')}>
               <div className="w-11 shrink-0 text-center">
-                <div className="text-lg leading-none">${r.emoji}</div>
+                <div className="flex justify-center text-violet-700 dark:text-violet-200"><${LC.RoleIcon} role=${r.id} className="h-5 w-5"/></div>
                 <div className="text-[10px] font-black tracking-wider opacity-60">${r.short}</div>
               </div>
               ${c
@@ -56,14 +56,14 @@
               <div className="min-w-0 flex-1">
                 <div className="truncate font-bold">${c ? c.name : html`<span className="opacity-50">Empty slot</span>`}</div>
                 <div className="truncate text-xs opacity-60">${c ? LC.ARCH_LABEL[c.arch] + ' · ' + c.dmg : 'Tap for suggestions'}</div>
-                ${mu && Math.abs(edge) >= 1 && html`<div className=${'mt-0.5 text-[11px] font-bold ' + (edge > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')}>${edge > 0 ? '▲ lane favoured' : '▼ lane is tough'}</div>`}
+                ${mu && Math.abs(edge) >= 1 && html`<div className=${'mt-0.5 text-[11px] font-bold ' + (edge > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')}>${edge > 0 ? html`<${LC.Icon} name="trendUp" className="mr-0.5 h-3.5 w-3.5 align-[-2px]"/>lane favoured` : html`<${LC.Icon} name="trendDown" className="mr-0.5 h-3.5 w-3.5 align-[-2px]"/>lane is tough`}</div>`}
                 ${bb && html`<div className="mt-1 flex flex-wrap gap-1">${[bb.boots, ...bb.items].filter(Boolean).map((it) => html`<${LC.ItemIcon} key=${it.id} item=${it} size="h-6 w-6"/>`)}</div>`}
               </div>
               <div className="flex shrink-0 flex-col gap-1">
                 <button onClick=${(e) => { e.stopPropagation(); setSel({ side, idx: i, kind: 'pick' }); openPicker({ side, idx: i, kind: 'pick' }); }}
-                  className="rounded-xl px-2 py-1 text-xs font-bold text-violet-700 hover:bg-violet-100 dark:text-violet-200 dark:hover:bg-white/10" aria-label=${'Pick ' + r.label}>✎</button>
+                  className="rounded-xl px-2 py-1 text-xs font-bold text-violet-700 hover:bg-violet-100 dark:text-violet-200 dark:hover:bg-white/10" aria-label=${'Pick ' + r.label}><${LC.Icon} name="pencil" className="h-4 w-4"/></button>
                 ${c && html`<button onClick=${(e) => { e.stopPropagation(); clear(side, i, 'pick'); }}
-                  className="rounded-xl px-2 py-1 text-xs font-bold text-rose-600 hover:bg-rose-100 dark:hover:bg-rose-500/10" aria-label=${'Clear ' + r.label}>✕</button>`}
+                  className="rounded-xl px-2 py-1 text-xs font-bold text-rose-600 hover:bg-rose-100 dark:hover:bg-rose-500/10" aria-label=${'Clear ' + r.label}><${LC.Icon} name="x" className="h-4 w-4"/></button>`}
               </div>
             </div>
           </li>`;
@@ -110,12 +110,12 @@
   }
 
   function CompTable({ a }) {
-    const rows = [['⚔️ Physical / 🔮 Magic', (s) => `${s.ad ?? 0} / ${s.ap ?? 0}`], ['🛡️ Frontline', (s) => s.front ?? 0], ['💥 Engage', (s) => s.engage ?? 0],
-      ['💖 Peel', (s) => s.peel ?? 0], ['🎯 Poke', (s) => s.poke ?? 0], ['⭐ Hypercarries', (s) => s.carry ?? 0]];
+    const rows = [['Physical / Magic', (s) => `${s.ad ?? 0} / ${s.ap ?? 0}`, 'swords'], ['Frontline', (s) => s.front ?? 0, 'shield'], ['Engage', (s) => s.engage ?? 0, 'burst'],
+      ['Peel', (s) => s.peel ?? 0, 'heart'], ['Poke', (s) => s.poke ?? 0, 'target'], ['Hypercarries', (s) => s.carry ?? 0, 'star']];
     return html`<table className="w-full text-sm">
       <thead><tr className="text-xs uppercase tracking-wider opacity-60"><th className="py-1 text-left font-bold text-sky-600 dark:text-sky-300">Blue</th><th></th><th className="py-1 text-right font-bold text-wine-600 dark:text-wine-300">Red</th></tr></thead>
-      <tbody>${rows.map(([l, f]) => html`<tr key=${l} className="border-t border-violet-100 dark:border-white/5">
-        <td className="py-1.5 font-bold">${f(a.blue.stats)}</td><td className="py-1.5 text-center text-xs opacity-70">${l}</td><td className="py-1.5 text-right font-bold">${f(a.red.stats)}</td></tr>`)}</tbody>
+      <tbody>${rows.map(([l, f, ic]) => html`<tr key=${l} className="border-t border-violet-100 dark:border-white/5">
+        <td className="py-1.5 font-bold">${f(a.blue.stats)}</td><td className="py-1.5 text-center text-xs opacity-70"><span className="inline-flex items-center gap-1"><${LC.Icon} name=${ic} className="h-3.5 w-3.5"/>${l}</span></td><td className="py-1.5 text-right font-bold">${f(a.red.stats)}</td></tr>`)}</tbody>
     </table>`;
   }
 
@@ -123,8 +123,8 @@
     const list = (team, side) => html`<div>
       <div className=${'mb-1 text-xs font-bold uppercase tracking-wider ' + SIDE[side].text}>${SIDE[side].label}</div>
       <ul className="space-y-1 text-sm">
-        ${team.synergies?.slice(0, 4).map((s, i) => html`<li key=${'s' + i} className="flex gap-1.5"><span>💞</span><span><b>${s.a.name} + ${s.b.name}</b> <span className="opacity-70">— ${s.why}</span></span></li>`)}
-        ${team.notes.map((n, i) => html`<li key=${i} className=${'flex gap-1.5 ' + (n.bad ? 'text-rose-600 dark:text-rose-300' : '')}><span>${n.bad ? '⚠️' : '✅'}</span><span>${n.t}</span></li>`)}
+        ${team.synergies?.slice(0, 4).map((s, i) => html`<li key=${'s' + i} className="flex gap-1.5"><span className="mt-0.5 text-wine-500"><${LC.Icon} name="hearts" className="h-4 w-4"/></span><span><b>${s.a.name} + ${s.b.name}</b> <span className="opacity-70">— ${s.why}</span></span></li>`)}
+        ${team.notes.map((n, i) => html`<li key=${i} className=${'flex gap-1.5 ' + (n.bad ? 'text-rose-600 dark:text-rose-300' : '')}><span className=${'mt-0.5 ' + (n.bad ? 'text-rose-500' : 'text-emerald-500')}><${LC.Icon} name=${n.bad ? 'warning' : 'check'} className="h-4 w-4"/></span><span>${n.t}</span></li>`)}
         ${!team.notes.length && !team.synergies?.length && html`<li className="opacity-50">Pick at least 3 kitties…</li>`}
       </ul></div>`;
     return html`<div className="grid gap-4 sm:grid-cols-2">${list(a.blue, 'blue')}${list(a.red, 'red')}</div>`;
@@ -139,7 +139,7 @@
     const max = Math.max(...list.map((x) => x.s), 1);
     return html`<${Card} className="anim-rise">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <${SectionTitle} icon="🔮" sub=${'Best picks for the selected slot, based on comp balance, counters and synergies.'}>
+        <${SectionTitle} icon="sparkles" sub=${'Best picks for the selected slot, based on comp balance, counters and synergies.'}>
           Suggestions · <span className=${SIDE[side].text}>${side === 'blue' ? 'Blue' : 'Red'} ${LC.ROLES[slot].label}</span>
         </${SectionTitle}>
         <${LC.Toggle} checked=${anyRole} onChange=${setAnyRole} label="Off-role picks"/>
@@ -195,14 +195,14 @@
     return html`<div className="space-y-4">
       <${Card} className="anim-rise">
         <div className="flex flex-wrap items-center gap-2">
-          <${Btn} variant="primary" onClick=${() => bravery(['blue', 'red'])}>🎲 Bravery draft</${Btn}>
-          <${Btn} onClick=${() => bravery([sel.side])}>🎲 Bravery ${sel.side} only</${Btn}>
-          <${Btn} onClick=${() => setAroundOpen(true)}>🧶 Build around a champion</${Btn}>
-          <${Btn} onClick=${autofill}>✨ Auto-complete</${Btn}>
-          <${Btn} variant="ghost" onClick=${() => setDraft((d) => ({ blue: d.red, red: d.blue, bans: { blue: d.bans.red, red: d.bans.blue } }))}>⇄ Swap sides</${Btn}>
-          <${Btn} variant="wine" onClick=${() => { setDraft(EMPTY()); setBraveBuilds({}); setSel({ side: 'blue', idx: 0, kind: 'pick' }); }}>↺ Reset</${Btn}>
+          <${Btn} variant="primary" onClick=${() => bravery(['blue', 'red'])}><${LC.Icon} name="dice" className="h-4 w-4"/>Bravery draft</${Btn}>
+          <${Btn} onClick=${() => bravery([sel.side])}><${LC.Icon} name="dice" className="h-4 w-4"/>Bravery ${sel.side} only</${Btn}>
+          <${Btn} onClick=${() => setAroundOpen(true)}><${LC.Icon} name="yarn" className="h-4 w-4"/>Build around a champion</${Btn}>
+          <${Btn} onClick=${autofill}><${LC.Icon} name="sparkles" className="h-4 w-4"/>Auto-complete</${Btn}>
+          <${Btn} variant="ghost" onClick=${() => setDraft((d) => ({ blue: d.red, red: d.blue, bans: { blue: d.bans.red, red: d.bans.blue } }))}><${LC.Icon} name="swap" className="h-4 w-4"/>Swap sides</${Btn}>
+          <${Btn} variant="wine" onClick=${() => { setDraft(EMPTY()); setBraveBuilds({}); setSel({ side: 'blue', idx: 0, kind: 'pick' }); }}><${LC.Icon} name="reset" className="h-4 w-4"/>Reset</${Btn}>
         </div>
-        <p className="mt-2 text-xs opacity-60">Tap a slot to get suggestions for it, ✎ to choose a champion yourself. “Build around” fills the selected side around one champion and counters the enemy picks.</p>
+        <p className="mt-2 text-xs opacity-60">Tap a slot to get suggestions for it, or the pencil to choose a champion yourself. “Build around” fills the selected side around one champion and counters the enemy picks.</p>
       <//>
       <div className="grid gap-4 lg:grid-cols-[1fr_1.15fr_1fr]">
         <div className="order-1"><${TeamColumn} draft=${draft} side="blue" sel=${sel} setSel=${setSel} openPicker=${setPicker} clear=${(s, i, k) => setSlot(s, i, null, k)} analysis=${a} braveBuilds=${braveBuilds}/></div>
@@ -212,7 +212,7 @@
             <${PhaseChart} a=${a}/>
             <${CompTable} a=${a}/>
           <//>
-          <${Card} className="anim-rise"><${SectionTitle} icon="🧪">Team analysis</${SectionTitle}><${Notes} a=${a}/>
+          <${Card} className="anim-rise"><${SectionTitle} icon="flask">Team analysis</${SectionTitle}><${Notes} a=${a}/>
             ${a.matchups.length > 0 && html`<div className="mt-4">
               <div className="mb-1 text-xs font-bold uppercase tracking-wider opacity-60">Lane matchups</div>
               <ul className="space-y-1 text-sm">${a.matchups.map((m) => html`<li key=${m.role} className="flex items-center justify-between gap-2">
@@ -246,37 +246,37 @@
     const upd = (i, k, v) => setPlayers((p) => p.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
     const count = players.filter((p) => p.name.trim()).length;
     const doShuffle = () => { setRes(LC.shuffleTeams(players, opts)); setSpin((s) => s + 1); setCopied(false); };
-    const asText = () => res && ['blue', 'red'].map((t) => `${t === 'blue' ? '🔵 Blue' : '🔴 Red'} team\n` + res[t].filter(Boolean).map((p) => `${LC.ROLES[LC.ROLE_IDS.indexOf(p.role)].label}: ${p.name}${p.champ ? ' (' + LC.byId[p.champ].name + ')' : ''}`).join('\n')).join('\n\n');
+    const asText = () => res && ['blue', 'red'].map((t) => `${t === 'blue' ? 'Blue' : 'Red'} team\n` + res[t].filter(Boolean).map((p) => `${LC.ROLES[LC.ROLE_IDS.indexOf(p.role)].label}: ${p.name}${p.champ ? ' (' + LC.byId[p.champ].name + ')' : ''}`).join('\n')).join('\n\n');
     const sel = 'rounded-xl border border-violet-200 bg-white px-2 py-2 text-sm dark:border-violet-400/20 dark:bg-[#2a1736]';
 
     return html`<div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
       <${Card} className="anim-rise">
-        <${SectionTitle} icon="📝" sub="Write names, optionally choose a preferred role or team, then lock what should stay and shuffle the rest.">Players (${count}/10)</${SectionTitle}>
+        <${SectionTitle} icon="note" sub="Write names, optionally choose a preferred role or team, then lock what should stay and shuffle the rest.">Players (${count}/10)</${SectionTitle}>
         <div className="space-y-2">
           ${players.map((p, i) => html`<div key=${i} className="grid grid-cols-[1fr_auto_auto] gap-2">
             <input value=${p.name} onInput=${(e) => upd(i, 'name', e.target.value)} placeholder=${'Player ' + (i + 1)} aria-label=${'Player ' + (i + 1) + ' name'}
               className="min-w-0 rounded-xl border border-violet-200 bg-white px-3 py-2 text-sm outline-none ring-violet-400 focus:ring-2 dark:border-violet-400/20 dark:bg-white/5"/>
             <select value=${p.role} onChange=${(e) => upd(i, 'role', e.target.value)} className=${sel} aria-label="Preferred role">
-              <option value="fill">🎲 Fill</option>${LC.ROLES.map((r) => html`<option key=${r.id} value=${r.id}>${r.emoji} ${r.label}</option>`)}
+              <option value="fill">Fill</option>${LC.ROLES.map((r) => html`<option key=${r.id} value=${r.id}>${r.label}</option>`)}
             </select>
             <select value=${p.team} onChange=${(e) => upd(i, 'team', e.target.value)} className=${sel} aria-label="Team">
-              <option value="">Any team</option><option value="blue">🔵 Blue</option><option value="red">🔴 Red</option>
+              <option value="">Any team</option><option value="blue">Blue</option><option value="red">Red</option>
             </select>
           </div>`)}
         </div>
         <div className="mt-4 flex flex-wrap gap-x-5 gap-y-3">
-          <${LC.Toggle} checked=${opts.lockTeams} onChange=${(v) => setOpts({ ...opts, lockTeams: v })} label="🔒 Lock teams"/>
-          <${LC.Toggle} checked=${opts.lockRoles} onChange=${(v) => setOpts({ ...opts, lockRoles: v })} label="🔒 Lock roles"/>
-          <${LC.Toggle} checked=${opts.champs} onChange=${(v) => setOpts({ ...opts, champs: v })} label="🐾 Roll champions"/>
+          <${LC.Toggle} checked=${opts.lockTeams} onChange=${(v) => setOpts({ ...opts, lockTeams: v })} label=${html`<${LC.Icon} name="lock" className="mr-1 h-4 w-4 align-[-3px]"/>Lock teams`}/>
+          <${LC.Toggle} checked=${opts.lockRoles} onChange=${(v) => setOpts({ ...opts, lockRoles: v })} label=${html`<${LC.Icon} name="lock" className="mr-1 h-4 w-4 align-[-3px]"/>Lock roles`}/>
+          <${LC.Toggle} checked=${opts.champs} onChange=${(v) => setOpts({ ...opts, champs: v })} label=${html`<${LC.Icon} name="paw" className="mr-1 h-4 w-4 align-[-3px]"/>Roll champions`}/>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
-          <${Btn} variant="primary" onClick=${doShuffle} disabled=${!count}>🔀 Shuffle!</${Btn}>
-          <${Btn} onClick=${() => setPlayers((ps) => ps.map((p, i) => ({ ...p, name: p.name || SAMPLE[i] })))}>✨ Fill sample names</${Btn}>
+          <${Btn} variant="primary" onClick=${doShuffle} disabled=${!count}><${LC.Icon} name="shuffle" className="h-4 w-4"/>Shuffle!</${Btn}>
+          <${Btn} onClick=${() => setPlayers((ps) => ps.map((p, i) => ({ ...p, name: p.name || SAMPLE[i] })))}><${LC.Icon} name="sparkles" className="h-4 w-4"/>Fill sample names</${Btn}>
           <${Btn} variant="wine" onClick=${() => { setPlayers(blankPlayers()); setRes(null); }}>Clear</${Btn}>
         </div>
       <//>
       <${Card} className="anim-rise">
-        <${SectionTitle} icon="🏟️">Teams</${SectionTitle}>
+        <${SectionTitle} icon="users">Teams</${SectionTitle}>
         ${!res ? html`<div className="grid place-items-center py-12 text-center opacity-70"><${CatAvatar} champ=${LC.byId.Yuumi} size=${110} animated/><p className="mt-2 text-sm">Add names and hit shuffle — Yuumi will sort you into teams.</p></div>`
           : html`<div key=${spin} className="grid gap-3 sm:grid-cols-2">
             ${['blue', 'red'].map((t) => html`<div key=${t} className=${'rounded-2xl p-3 ' + SIDE[t].soft}>
@@ -290,9 +290,9 @@
             </div>`)}
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <${Btn} onClick=${doShuffle}>🔀 Re-shuffle</${Btn}>
-            <${Btn} onClick=${() => { navigator.clipboard?.writeText(asText()); setCopied(true); }}>${copied ? '✅ Copied' : '📋 Copy teams'}</${Btn}>
-            ${opts.champs && html`<${Btn} variant="primary" onClick=${() => { goDraft(res); }}>➡️ Analyse in Draft Lab</${Btn}>`}
+            <${Btn} onClick=${doShuffle}><${LC.Icon} name="shuffle" className="h-4 w-4"/>Re-shuffle</${Btn}>
+            <${Btn} onClick=${() => { navigator.clipboard?.writeText(asText()); setCopied(true); }}>${copied ? html`<${LC.Icon} name="check" className="h-4 w-4"/>Copied` : html`<${LC.Icon} name="clipboard" className="h-4 w-4"/>Copy teams`}</${Btn}>
+            ${opts.champs && html`<${Btn} variant="primary" onClick=${() => { goDraft(res); }}><${LC.Icon} name="arrowRight" className="h-4 w-4"/>Analyse in Draft Lab</${Btn}>`}
           </div>`}
       <//>
     </div>`;
@@ -307,13 +307,13 @@
       localStorage.setItem('lolcats:draft', JSON.stringify(d));
       setLabKey((k) => k + 1); setTab('lab');
     };
-    const tabs = [['lab', '🧪 Draft Lab'], ['shuffle', '🔀 Team Shuffler']];
+    const tabs = [['lab', 'flask', 'Draft Lab'], ['shuffle', 'shuffle', 'Team Shuffler']];
     return html`<div>
       <${LC.Hero} eyebrow="Page 1 · Draft" title="Draft Lab" img=${LC.yuumiSplash} champ=${LC.byId.Yuumi}
         text="Build a draft and Yuumi will whisper the next pick, the win chance, synergies and counters. Feeling chaotic? Hit Bravery."/>
       <div className="mb-4 inline-flex rounded-2xl bg-violet-100 p-1 dark:bg-white/5" role="tablist">
-        ${tabs.map(([id, l]) => html`<button key=${id} role="tab" aria-selected=${tab === id} onClick=${() => setTab(id)}
-          className=${cx('rounded-xl px-4 py-2 text-sm font-bold transition', tab === id ? 'bg-white text-violet-800 shadow dark:bg-violet-600 dark:text-white' : 'text-violet-700 hover:text-violet-900 dark:text-violet-200')}>${l}</button>`)}
+        ${tabs.map(([id, ic, l]) => html`<button key=${id} role="tab" aria-selected=${tab === id} onClick=${() => setTab(id)}
+          className=${cx('inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold transition', tab === id ? 'bg-white text-violet-800 shadow dark:bg-violet-600 dark:text-white' : 'text-violet-700 hover:text-violet-900 dark:text-violet-200')}><${LC.Icon} name=${ic} className="h-4 w-4"/>${l}</button>`)}
       </div>
       ${tab === 'lab' ? html`<${DraftLab} key=${labKey}/>` : html`<${Shuffler} goDraft=${goDraft}/>`}
     </div>`;

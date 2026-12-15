@@ -39,19 +39,38 @@
     return body;
   };
 
-  // ---------------- rank benchmarks (rough averages, lane = top/mid/adc) ----------------
+  // ---------------- rank benchmarks: rough average player per role, [Iron, Challenger], interpolated by tier ----------------
   const lerp = (a, b, t) => a + (b - a) * t;
+  const BENCH = {
+    TOP:     { cs: [4.8, 8.0], cs10: [48, 84], gpm: [340, 450], dmg: [460, 820], share: [0.22, 0.24], kp: [0.40, 0.50], kda: [1.9, 3.3], deaths: [6.2, 4.6], vis: [0.42, 0.95], cw: [0.4, 1.4] },
+    JUNGLE:  { cs: [4.4, 6.8], cs10: [40, 62], gpm: [320, 430], dmg: [360, 620], share: [0.17, 0.18], kp: [0.54, 0.64], kda: [2.2, 3.8], deaths: [6.0, 4.4], vis: [0.65, 1.45], cw: [0.9, 2.6] },
+    MIDDLE:  { cs: [5.0, 8.6], cs10: [50, 88], gpm: [350, 465], dmg: [520, 930], share: [0.25, 0.27], kp: [0.50, 0.60], kda: [2.0, 3.6], deaths: [6.0, 4.3], vis: [0.45, 1.05], cw: [0.5, 1.5] },
+    BOTTOM:  { cs: [5.2, 9.0], cs10: [50, 90], gpm: [360, 485], dmg: [520, 960], share: [0.25, 0.28], kp: [0.50, 0.60], kda: [2.1, 3.8], deaths: [6.2, 4.5], vis: [0.45, 1.00], cw: [0.4, 1.3] },
+    UTILITY: { cs: [0.9, 1.4], cs10: [5, 10], gpm: [225, 310], dmg: [240, 440], share: [0.10, 0.11], kp: [0.55, 0.66], kda: [2.4, 4.2], deaths: [6.4, 4.8], vis: [1.5, 3.1], cw: [2.0, 4.6] },
+  };
   LC.benchmark = (tier, role) => {
     const i = Math.max(0, TIERS.indexOf(tier || 'GOLD'));
     const t = i / (TIERS.length - 1);
-    const sup = role === 'UTILITY', jg = role === 'JUNGLE';
-    return {
-      cs: sup ? lerp(0.9, 1.4, t) : jg ? lerp(4.4, 6.6, t) : lerp(4.6, 8.3, t),
-      dmg: sup ? lerp(230, 420, t) : jg ? lerp(380, 640, t) : lerp(430, 860, t),
-      vis: sup ? lerp(1.4, 3.0, t) : jg ? lerp(0.6, 1.4, t) : lerp(0.45, 1.05, t),
-      kda: lerp(2.0, 3.6, t),
-    };
+    const B = BENCH[role] || BENCH.MIDDLE;
+    return Object.fromEntries(Object.entries(B).map(([k, [a, b]]) => [k, lerp(a, b, t)]));
   };
+  LC.ROLE_NAME = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'Bot', UTILITY: 'Support' };
+  const pct = (v) => Math.round(v * 100) + '%';
+  /** What we compare against the average player of the same rank & role. lower = lower is better. */
+  LC.METRICS = [
+    { k: 'csm', bk: 'cs', label: 'CS per minute', fmt: (v) => v.toFixed(1) },
+    { k: 'cs10', bk: 'cs10', label: 'CS at 10 minutes', fmt: (v) => Math.round(v) },
+    { k: 'gpm', bk: 'gpm', label: 'Gold per minute', fmt: (v) => Math.round(v) },
+    { k: 'dmgm', bk: 'dmg', label: 'Damage per minute', fmt: (v) => Math.round(v) },
+    { k: 'share', bk: 'share', label: 'Share of team damage', fmt: pct },
+    { k: 'kp', bk: 'kp', label: 'Kill participation', fmt: pct },
+    { k: 'kda', bk: 'kda', label: 'KDA', fmt: (v) => v.toFixed(2) },
+    { k: 'deaths', bk: 'deaths', label: 'Deaths per game', fmt: (v) => v.toFixed(1), lower: true },
+    { k: 'vism', bk: 'vis', label: 'Vision score per minute', fmt: (v) => v.toFixed(2) },
+    { k: 'cw', bk: 'cw', label: 'Control wards per game', fmt: (v) => v.toFixed(1) },
+  ];
+  LC.tierLabel = (r) => (r ? r.tier[0] + r.tier.slice(1).toLowerCase() + (['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(r.tier) ? '' : ' ' + r.rank) : 'Gold');
+  LC.SR_QUEUES = new Set([400, 420, 430, 440, 490, 700]);
 
   /** Score one participant 0–10 */
   function playerScore(p, team, minutes, bench) {
@@ -102,8 +121,117 @@
       dmgm: me.totalDamageDealtToChampions / minutes, vism: me.visionScore / minutes, gold: me.goldEarned, minutes, role: me.teamPosition,
       items: [me.item0, me.item1, me.item2, me.item3, me.item4, me.item5, me.item6], queue: LC.QUEUES[info.queueId] || 'Game', queueId: info.queueId,
       when: info.gameEndTimestamp || info.gameCreation, score: meS.score, teamScore, enemyScore, bench, remake: info.gameDuration < 300,
-      objectives: { us: teamObj, them: enemyObj },
+      objectives: { us: teamObj, them: enemyObj }, sr: LC.SR_QUEUES.has(info.queueId), ch: me.challenges || {},
+      v: matchValues(me, team, minutes), level: me.champLevel, badges: matchBadges(me, meS, T, E, me.win),
     };
+  };
+
+  function matchValues(p, team, minutes) {
+    const c = p.challenges || {};
+    const teamDmg = team.reduce((a, x) => a + x.totalDamageDealtToChampions, 0);
+    const teamKills = team.reduce((a, x) => a + x.kills, 0);
+    const cs10 = c.laneMinionsFirst10Minutes != null ? c.laneMinionsFirst10Minutes + (c.jungleCsBefore10Minutes || 0) : undefined;
+    return {
+      csm: (p.totalMinionsKilled + p.neutralMinionsKilled) / minutes, cs10, gpm: p.goldEarned / minutes, dmgm: p.totalDamageDealtToChampions / minutes,
+      share: c.teamDamagePercentage ?? p.totalDamageDealtToChampions / Math.max(1, teamDmg),
+      kp: c.killParticipation ?? (p.kills + p.assists) / Math.max(1, teamKills),
+      kda: (p.kills + p.assists) / Math.max(1, p.deaths), deaths: p.deaths, vism: p.visionScore / minutes,
+      cw: c.controlWardsPlaced ?? p.detectorWardsPlaced,
+    };
+  }
+  const MULTI = ['', '', 'Double kill', 'Triple kill', 'Quadra kill', 'Penta kill'];
+  function matchBadges(p, meS, T, E, win) {
+    const c = p.challenges || {}, out = [];
+    const all = [...T, ...E].sort((a, b) => b.score - a.score);
+    if (all[0]?.puuid === p.puuid) out.push({ icon: 'trophy', label: 'MVP', tone: 'good' });
+    else if (!win && [...T].sort((a, b) => b.score - a.score)[0]?.puuid === p.puuid) out.push({ icon: 'medal', label: 'Best on team', tone: 'good' });
+    if (p.largestMultiKill >= 2) out.push({ icon: 'burst', label: MULTI[Math.min(5, p.largestMultiKill)], tone: p.largestMultiKill >= 4 ? 'good' : 'violet' });
+    if (p.firstBloodKill) out.push({ icon: 'kill', label: 'First blood', tone: 'violet' });
+    if (c.soloKills >= 2) out.push({ icon: 'swords', label: c.soloKills + ' solo kills', tone: 'violet' });
+    if (c.epicMonsterSteals > 0) out.push({ icon: 'hand', label: 'Stole an objective', tone: 'good' });
+    if (c.turretPlatesTaken >= 3) out.push({ icon: 'tower', label: c.turretPlatesTaken + ' turret plates', tone: 'violet' });
+    if (c.laningPhaseGoldExpAdvantage >= 1) out.push({ icon: 'trendUp', label: 'Won lane', tone: 'good' });
+    if (p.deaths >= 10) out.push({ icon: 'skull', label: p.deaths + ' deaths', tone: 'bad' });
+    return out;
+  }
+
+  /** League-of-Graphs-style playstyle tags from the recent Summoner's Rift games. */
+  LC.playstyleTags = function (sums, tier) {
+    const sr = sums.filter((s) => s.sr && !s.remake);
+    if (sr.length < 3) return { tags: [], n: sr.length };
+    const roleCount = {};
+    sr.forEach((s) => (roleCount[s.role] = (roleCount[s.role] || 0) + 1));
+    const role = Object.entries(roleCount).sort((a, b) => b[1] - a[1])[0][0];
+    const B = LC.benchmark(tier, role);
+    const A = (f) => { const v = sr.map(f).filter((x) => x != null && !Number.isNaN(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+    const C = (k) => A((s) => s.ch[k]);
+    const V = (k) => A((s) => s.v[k]);
+    const tags = [];
+    const add = (icon, label, tone, why) => tags.push({ icon, label, tone, why });
+    const f1 = (v) => (v == null ? '?' : v.toFixed(1));
+    const early = C('takedownsFirstXMinutes');
+    if (role === 'JUNGLE') {
+      if (early != null && early >= 3) add('flame', 'Aggressive jungler', 'violet', `${f1(early)} kills/assists before 10 min on average. Lots of early ganks.`);
+      else if (early != null && early <= 1.3) add('wheat', 'Passive jungler', 'violet', `Only ${f1(early)} kills/assists before 10 min. Prefers farming camps to ganking.`);
+      const inv = C('enemyJungleMonsterKills');
+      if (inv != null && inv >= 6) add('compass', 'Invader', 'violet', `Takes ${f1(inv)} enemy jungle camps per game.`);
+      const obj = A((s) => (s.ch.dragonTakedowns || 0) + (s.ch.baronTakedowns || 0) + (s.ch.riftHeraldTakedowns || 0));
+      if (obj != null && obj >= 2.5) add('dragon', 'Objective hunter', 'good', `In on ${f1(obj)} dragons, heralds and barons per game.`);
+      const crab = C('initialCrabCount');
+      if (crab != null && crab >= 0.8) add('target', 'Scuttle controller', 'good', 'Usually takes the first Scuttle Crab.');
+    } else if (role !== 'UTILITY') {
+      const solo = C('soloKills'), lead = C('maxCsAdvantageOnLaneOpponent'), won = C('laningPhaseGoldExpAdvantage');
+      if ((solo != null && solo >= 1) || (won != null && won >= 0.6)) add('flame', 'Aggressive laner', 'violet', `${f1(solo)} solo kills per game${won != null ? `, wins lane in ${Math.round(won * 100)}% of games` : ''}.`);
+      else if (solo != null && solo < 0.3 && (early ?? 0) < 1.2) add('snail', 'Passive laner', 'violet', 'Few solo kills and little early action. Plays safe in lane.');
+      const roam = C('killsOnOtherLanesEarlyJungleAsLaner');
+      if (roam != null && roam >= 0.7) add('compass', 'Roamer', 'good', `${f1(roam)} early kills in other lanes per game.`);
+      const plates = C('turretPlatesTaken');
+      if (plates != null && plates >= 2) add('tower', 'Plate collector', 'good', `Takes ${f1(plates)} turret plates per game.`);
+      const csm = V('csm');
+      if (csm >= B.cs * 1.08) add('wheat', 'Farmer', 'good', `${csm.toFixed(1)} CS/min, above the ${B.cs.toFixed(1)} average.`);
+      else if (csm < B.cs * 0.85) add('wheat', 'Forgets to farm', 'bad', `${csm.toFixed(1)} CS/min vs a ${B.cs.toFixed(1)} average.`);
+      if (lead != null && lead >= 25) add('trendUp', 'Lane dominator', 'good', `Gets up to ${Math.round(lead)} CS ahead of the lane opponent.`);
+    } else {
+      const heal = C('effectiveHealAndShielding');
+      if (heal != null && heal >= 4000) add('heart', 'Guardian angel', 'good', `${Math.round(heal)} healing and shielding on allies per game.`);
+      const cc = C('enemyChampionImmobilizations');
+      if (cc != null && cc >= 15) add('swirl', 'Playmaker', 'good', `Lands ${Math.round(cc)} crowd-control effects per game.`);
+      const roam = C('killsOnOtherLanesEarlyJungleAsLaner');
+      if (roam != null && roam >= 0.7) add('compass', 'Roaming support', 'good', `${f1(roam)} early kills outside bot lane per game.`);
+    }
+    const vis = V('vism');
+    if (vis >= B.vis * 1.2) add('eye', 'Vision master', 'good', `${vis.toFixed(2)} vision/min vs a ${B.vis.toFixed(2)} average.`);
+    else if (vis < B.vis * 0.65) add('eye', 'Plays in the dark', 'bad', `${vis.toFixed(2)} vision/min vs a ${B.vis.toFixed(2)} average.`);
+    const kp = V('kp');
+    if (kp >= B.kp + 0.08) add('users', 'Teamfighter', 'good', `${Math.round(kp * 100)}% kill participation.`);
+    else if (kp <= B.kp - 0.1) add('ghost', 'Lone wolf', 'violet', `Only ${Math.round(kp * 100)}% kill participation.`);
+    const share = V('share');
+    if (role !== 'UTILITY' && share >= B.share * 1.2) add('burst', 'Carry', 'good', `Deals ${Math.round(share * 100)}% of the team's damage.`);
+    else if (role !== 'UTILITY' && share <= B.share * 0.72) add('burst', 'Low damage', 'bad', `Only ${Math.round(share * 100)}% of the team's damage.`);
+    const tank = C('damageTakenOnTeamPercentage');
+    if (tank != null && tank >= 0.27) add('shield', 'Frontliner', 'violet', `Takes ${Math.round(tank * 100)}% of the team's damage.`);
+    const bld = A((s) => s.me.damageDealtToBuildings);
+    if (role !== 'UTILITY' && bld != null && bld >= 6500) add('tower', 'Splitpusher', 'violet', `${Math.round(bld)} damage to buildings per game.`);
+    const d = V('deaths');
+    if (d <= B.deaths * 0.75) add('shield', 'Survivor', 'good', `${d.toFixed(1)} deaths per game vs a ${B.deaths.toFixed(1)} average.`);
+    else if (d >= B.deaths * 1.3) add('skull', 'Feeder', 'bad', `${d.toFixed(1)} deaths per game vs a ${B.deaths.toFixed(1)} average.`);
+    const fb = A((s) => (s.me.firstBloodKill || s.me.firstBloodAssist ? 1 : 0));
+    if (fb >= 0.35) add('kill', 'First blood hunter', 'violet', `Involved in first blood in ${Math.round(fb * 100)}% of games.`);
+    const wr = (arr) => (arr.length ? arr.filter((s) => s.win).length / arr.length : null);
+    const short = sr.filter((s) => s.minutes < 25), long = sr.filter((s) => s.minutes >= 30);
+    if (short.length >= 2 && long.length >= 2) {
+      const a = wr(short), b = wr(long);
+      if (a - b >= 0.3) add('sprout', 'Early game player', 'violet', `Wins ${Math.round(a * 100)}% of short games but ${Math.round(b * 100)}% of long ones.`);
+      else if (b - a >= 0.3) add('crown', 'Late game player', 'violet', `Wins ${Math.round(b * 100)}% of long games but ${Math.round(a * 100)}% of short ones.`);
+    }
+    const sc = sr.map((s) => s.score), mean = sc.reduce((a, b) => a + b, 0) / sc.length;
+    const sd = Math.sqrt(sc.reduce((a, b) => a + (b - mean) ** 2, 0) / sc.length);
+    if (sr.length >= 5 && sd <= 0.9) add('scale', 'Consistent', 'good', 'Plays at the same level game after game.');
+    else if (sr.length >= 5 && sd >= 2) add('dice', 'Coin flip', 'violet', 'Some games great, some games... not.');
+    const last = sums.filter((s) => !s.remake).slice(0, 3);
+    if (last.length === 3 && last.every((s) => s.win)) add('flame', 'On a win streak', 'good', 'Won the last 3 games.');
+    else if (last.length === 3 && last.every((s) => !s.win)) add('catSad', 'Tilt alert', 'bad', 'Lost the last 3 games.');
+    return { tags, n: sr.length, role };
   };
 
   /** Gold leads over time from a (slim) timeline. */
@@ -126,22 +254,22 @@
       if (cur) out.push(cur);
       return out.filter((x) => x.st !== 'even' && x.to - x.from >= 1).map((x) => ({ ...x, who }));
     };
-    const fmt = (g) => (Math.abs(g) >= 1000 ? (g / 1000).toFixed(1) + 'k' : Math.round(g));
+    const fmt = (g) => (Math.abs(g) >= 1000 ? (Math.abs(g) / 1000).toFixed(1) + 'k' : Math.abs(Math.round(g))) + ' gold';
     const story = [];
     (lane ? segs(lane, 'lane', 250) : []).forEach((x) => story.push({
       good: x.st === 'ahead', t: x.st === 'ahead'
-        ? `You led your lane from ${x.from}–${x.to} min (peak +${fmt(x.peak)}g)` : `You were behind your laner from ${x.from}–${x.to} min (worst ${fmt(x.peak)}g)`,
+        ? `You led your lane from ${x.from}–${x.to} min (peak +${fmt(x.peak)})` : `You were behind your laner from ${x.from}–${x.to} min (down to −${fmt(x.peak)})`,
     }));
     if (lane) {
       const lastLead = lane.reduce((acc, v, i) => (v > 250 && lane[i + 1] !== undefined && lane[i + 1] <= 250 ? i + 1 : acc), null);
       if (lastLead && lane[lane.length - 1] < 0) story.push({ good: false, t: `…and lost that lead around minute ${lastLead}` });
     }
     segs(team, 'team', 1000).forEach((x) => story.push({
-      good: x.st === 'ahead', team: true, t: x.st === 'ahead' ? `Your team was ahead from ${x.from}–${x.to} min (peak +${fmt(x.peak)}g)` : `Enemy team was ahead from ${x.from}–${x.to} min (up to ${fmt(-x.peak)}g)`,
+      good: x.st === 'ahead', team: true, t: x.st === 'ahead' ? `Your team was ahead from ${x.from}–${x.to} min (peak +${fmt(x.peak)})` : `Enemy team was ahead from ${x.from}–${x.to} min (up to ${fmt(x.peak)})`,
     }));
     const objectives = [];
     tl.info.frames.forEach((f) => (f.events || []).forEach((e) => {
-      if (e.type === 'ELITE_MONSTER_KILL') objectives.push({ min: Math.round(e.timestamp / 60000), us: usIds.includes(e.killerId) || e.killerTeamId === s.me.teamId, what: e.monsterType });
+      if (e.type === 'ELITE_MONSTER_KILL') objectives.push({ min: Math.round(e.timestamp / 60000), us: e.killerTeamId ? e.killerTeamId === s.me.teamId : usIds.includes(e.killerId), what: e.monsterType, sub: e.monsterSubType });
     }));
     return { team, lane, story, objectives };
   };
@@ -153,6 +281,7 @@
     const roles = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
     const roleMap = { TOP: 'top', JUNGLE: 'jungle', MIDDLE: 'mid', BOTTOM: 'adc', UTILITY: 'support' };
     const myRole = pick(roles);
+    const style = 0.6 + rnd() * 1.2;
     const pool = LC.champions.filter((c) => c.roles.includes(roleMap[myRole]));
     const mains = [pick(pool), pick(pool), pick(pool)];
     const tier = pick(['SILVER', 'GOLD', 'PLATINUM', 'EMERALD']);
@@ -190,12 +319,31 @@
         const names = [b.boots, ...b.core, ...b.situational].filter(Boolean).slice(0, 4 + Math.floor(rnd() * 3));
         names.forEach((n, i) => { const it = LC.itemByName[n]; if (it) p['item' + i] = Number(it.id); });
       });
-      const objs = (a, b) => ({ dragon: { kills: a }, baron: { kills: b }, tower: { kills: Math.round(win ? 6 + rnd() * 4 : 2 + rnd() * 3) } });
+      participants.forEach((p) => {
+        const jg = p.teamPosition === 'JUNGLE', sup = p.teamPosition === 'UTILITY', isMe = p.puuid === puuid;
+        const flavour = isMe ? style : 1;
+        p.largestMultiKill = p.kills >= 6 && rnd() < 0.4 ? 2 + Math.floor(rnd() * 2) : p.kills ? 1 : 0;
+        p.firstBloodKill = false; p.firstBloodAssist = rnd() < 0.15;
+        p.damageDealtToBuildings = Math.round((sup ? 800 : 2500 + rnd() * 5000) * (p.win ? 1.3 : 0.8));
+        p.detectorWardsPlaced = Math.round((sup ? 3 : jg ? 2 : 1) * (0.5 + rnd()));
+        p.challenges = {
+          takedownsFirstXMinutes: Math.round((jg ? 2.2 : 1) * flavour * (0.4 + rnd() * 1.2)), soloKills: sup || jg ? 0 : Math.round(0.8 * flavour * rnd() * 2),
+          laneMinionsFirst10Minutes: sup ? 6 : jg ? 4 : Math.round(55 + rnd() * 25), jungleCsBefore10Minutes: jg ? Math.round(42 + rnd() * 16) : 0,
+          enemyJungleMonsterKills: jg ? Math.round(rnd() * 6 * flavour) : 0, initialCrabCount: jg && rnd() < 0.6 ? 1 : 0,
+          dragonTakedowns: Math.round(rnd() * 3), baronTakedowns: rnd() < 0.3 ? 1 : 0, riftHeraldTakedowns: rnd() < 0.4 ? 1 : 0,
+          turretPlatesTaken: sup || jg ? 0 : Math.floor(rnd() * 4), laningPhaseGoldExpAdvantage: rnd() < 0.45 * flavour ? 1 : 0,
+          maxCsAdvantageOnLaneOpponent: Math.round(rnd() * 30), killsOnOtherLanesEarlyJungleAsLaner: rnd() < 0.3 ? 1 : 0,
+          effectiveHealAndShielding: sup ? Math.round(2000 + rnd() * 5000) : 0, enemyChampionImmobilizations: Math.round((sup ? 14 : 6) * (0.5 + rnd())),
+          damageTakenOnTeamPercentage: 0.1 + rnd() * 0.25, controlWardsPlaced: p.detectorWardsPlaced, epicMonsterSteals: rnd() < 0.05 ? 1 : 0,
+        };
+      });
+      participants.find((p) => p.teamId === (win ? 100 : 200) && p.kills > 0).firstBloodKill = true;
+      const objs = (a, b, w) => ({ dragon: { kills: a }, baron: { kills: b }, horde: { kills: w ? 2 + Math.floor(rnd() * 2) : Math.floor(rnd() * 2) }, riftHerald: { kills: w && rnd() < 0.6 ? 1 : 0 }, inhibitor: { kills: w ? 1 + Math.floor(rnd() * 2) : 0 }, tower: { kills: Math.round(w ? 7 + rnd() * 4 : 2 + rnd() * 3) } });
       matches.push({
         metadata: { matchId: id },
         info: {
           gameDuration: dur, queueId: rnd() < 0.8 ? 420 : 440, gameEndTimestamp: Date.now() - g * 86400000 * (0.3 + rnd()), participants,
-          teams: [{ teamId: 100, win, objectives: objs(win ? 3 : 1, win ? 1 : 0) }, { teamId: 200, win: !win, objectives: objs(win ? 1 : 3, win ? 0 : 1) }],
+          teams: [{ teamId: 100, win, objectives: objs(win ? 3 : 1, win ? 1 : 0, win) }, { teamId: 200, win: !win, objectives: objs(win ? 1 : 3, win ? 0 : 1, !win) }],
         },
       });
       // timeline: gold curves with a story (early lead or comeback)
@@ -210,7 +358,7 @@
           const laneBias = mine ? Math.sin(mi / 6) * 900 * laneSwing : 0;
           pf[i + 1] = { totalGold: Math.max(500, Math.round(base + teamBias / 5 + laneBias + (rnd() - 0.5) * 150)) };
         });
-        frames.push({ timestamp: mi * 60000, participantFrames: pf, events: mi === 9 || mi === 21 ? [{ type: 'ELITE_MONSTER_KILL', timestamp: mi * 60000, killerId: rnd() < (win ? 0.7 : 0.3) ? 2 : 7, monsterType: 'DRAGON' }] : [] });
+        frames.push({ timestamp: mi * 60000, participantFrames: pf, events: [6, 12, 18, 24].includes(mi) ? [((t) => ({ type: 'ELITE_MONSTER_KILL', timestamp: mi * 60000, killerTeamId: t, killerId: t === 100 ? 2 : 7, monsterType: 'DRAGON', monsterSubType: pick(['FIRE_DRAGON', 'WATER_DRAGON', 'EARTH_DRAGON', 'AIR_DRAGON', 'HEXTECH_DRAGON', 'CHEMTECH_DRAGON']) }))(rnd() < (win ? 0.7 : 0.3) ? 100 : 200)] : [] });
       }
       timelines[id] = { info: { participants: participants.map((p, i) => ({ participantId: i + 1, puuid: p.puuid })), frames } };
     }

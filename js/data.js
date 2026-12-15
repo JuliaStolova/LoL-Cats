@@ -8,11 +8,11 @@
   const DD = 'https://ddragon.leagueoflegends.com';
 
   LC.ROLES = [
-    { id: 'top', label: 'Top', short: 'TOP', emoji: '🗡️' },
-    { id: 'jungle', label: 'Jungle', short: 'JGL', emoji: '🌿' },
-    { id: 'mid', label: 'Mid', short: 'MID', emoji: '✨' },
-    { id: 'adc', label: 'Bot', short: 'ADC', emoji: '🏹' },
-    { id: 'support', label: 'Support', short: 'SUP', emoji: '💖' },
+    { id: 'top', label: 'Top', short: 'TOP' },
+    { id: 'jungle', label: 'Jungle', short: 'JGL' },
+    { id: 'mid', label: 'Mid', short: 'MID' },
+    { id: 'adc', label: 'Bot', short: 'ADC' },
+    { id: 'support', label: 'Support', short: 'SUP' },
   ];
   const R = { T: 'top', J: 'jungle', M: 'mid', A: 'adc', S: 'support' };
 

@@ -1,0 +1,279 @@
+/* LoL Cats – Page 2: Kitty Wiki (champions & items) */
+(function () {
+  const LC = window.LC;
+  const { useState, useEffect, useMemo } = React;
+  const html = LC.html;
+  const { Card, Btn, Pill, CatAvatar, SectionTitle, cx } = LC;
+
+  const clean = (s = '') => s.replace(/<br\s*\/?>/gi, '\n').replace(/<li>/gi, '\n• ').replace(/<[^>]+>/g, '').replace(/\{\{[^}]*\}\}/g, '…').replace(/\n{3,}/g, '\n\n').trim();
+  LC.cleanText = clean;
+  const tie = (a, b) => (LC.hash(a + b) % 1000) / 10000;
+
+  LC.countersOf = (c) => {
+    const cur = (LC.COUNTERS[c.id] || []).map((id) => LC.byId[id]).filter(Boolean);
+    const heur = LC.champions.filter((e) => e.id !== c.id && e.roles[0] === c.roles[0] && !cur.includes(e))
+      .map((e) => ({ e, s: LC.matchup(e, c, true).s + tie(e.id, c.id) })).filter((x) => x.s > 0.5).sort((a, b) => b.s - a.s).map((x) => x.e);
+    return [...cur.map((e) => ({ c: e, curated: true })), ...heur.map((e) => ({ c: e }))].slice(0, 6);
+  };
+  LC.goodVs = (c) => {
+    const cur = LC.goodAgainst(c.id).map((id) => LC.byId[id]).filter(Boolean);
+    const heur = LC.champions.filter((e) => e.id !== c.id && e.roles[0] === c.roles[0] && !cur.includes(e))
+      .map((e) => ({ e, s: LC.matchup(c, e, true).s + tie(c.id, e.id) })).filter((x) => x.s > 0.05).sort((a, b) => b.s - a.s).map((x) => x.e);
+    return [...cur.map((e) => ({ c: e, curated: true })), ...heur.map((e) => ({ c: e }))].slice(0, 6);
+  };
+  LC.synergyList = (c) => {
+    const cur = LC.synergiesOf(c.id).map((x) => ({ c: LC.byId[x.id], why: x.why, s: x.s + 5 })).filter((x) => x.c);
+    const ids = new Set(cur.map((x) => x.c.id));
+    const heur = LC.champions.filter((e) => e.id !== c.id && !ids.has(e.id) && e.roles[0] !== c.roles[0])
+      .map((e) => ({ c: e, ...(LC.pairSynergy(c, e) || { s: 0 }) })).filter((x) => x.s > 0).map((x) => ({ ...x, s: x.s + tie(c.id, x.c.id) * 10 }));
+    let all = [...cur, ...heur].sort((a, b) => b.s - a.s);
+    if (all.length < 6) {
+      // complementary fallback: damage dealers love engage & peel, engagers love follow-up damage
+      const T = LC.TRAITS, have = new Set([c.id, ...all.map((x) => x.c.id)]);
+      const want = T.engage.has(c.id) ? (e) => T.followup.has(e.id) || T.hypercarry.has(e.id)
+        : ['enchanter'].includes(c.arch) ? (e) => T.hypercarry.has(e.id) : (e) => T.engage.has(e.id) || T.peel.has(e.id);
+      const why = (e) => (T.engage.has(e.id) ? `${e.name} engages, ${c.name} cashes in` : T.peel.has(e.id) ? `${e.name} keeps ${c.name} safe` : `${c.name} sets up ${e.name}`);
+      const extra = LC.champions.filter((e) => !have.has(e.id) && e.roles[0] !== c.roles[0] && want(e))
+        .sort((a, b) => LC.hash(c.id + a.id) - LC.hash(c.id + b.id)).slice(0, 6 - all.length).map((e) => ({ c: e, why: why(e), s: 1 }));
+      all = all.concat(extra);
+    }
+    return all.slice(0, 6);
+  };
+
+  LC.buildFor = (c, role = c.roles[0]) => {
+    const b = LC.BUILDS[c.arch];
+    const start = role === 'support' ? 'World Atlas' : role === 'jungle' ? LC.JUNGLE_PET_BY_ARCH[c.arch] || 'Scorchclaw Pup'
+      : ['marksman', 'onhit', 'critskirmisher', 'adassassin'].includes(c.arch) ? "Doran's Blade"
+      : ['mage', 'apburst', 'aponhit', 'battlemage', 'enchanter'].includes(c.arch) ? "Doran's Ring" : "Doran's Shield";
+    const supItem = role === 'support' ? b.support || LC.SUPPORT_ITEM_BY_ARCH[c.arch] || 'Celestial Opposition' : null;
+    return { start, support: supItem, boots: c.id === 'Cassiopeia' ? null : b.boots, core: b.core, situational: b.situational };
+  };
+
+  function Hero2({ c }) {
+    return html`<div className="anim-rise relative mb-4 overflow-hidden rounded-[2rem] border border-violet-200/60 dark:border-violet-400/15">
+      ${c.splash && html`<img src=${c.splash} alt="" className="absolute inset-0 h-full w-full object-cover object-[center_20%]"/>`}
+      <div className="absolute inset-0 bg-gradient-to-r from-[#2a0f2a]/95 via-[#3b1150]/80 to-[#5b1a3a]/40"></div>
+      <div className="relative flex flex-col items-center gap-4 p-5 text-white sm:flex-row sm:p-8">
+        <div className="drop-shadow-xl"><${CatAvatar} champ=${c} size=${130} animated/></div>
+        <div className="text-center sm:text-left">
+          <button onClick=${() => (location.hash = '#/wiki')} className="mb-1 text-xs font-bold text-violet-200 hover:text-white">← back to the Kitty Wiki</button>
+          <h1 className="font-display text-4xl font-bold sm:text-5xl">${c.name}</h1>
+          <p className="text-lg capitalize text-violet-100/90">${c.title}</p>
+          <div className="mt-3 flex flex-wrap justify-center gap-1.5 sm:justify-start">
+            ${c.roles.map((r) => html`<span key=${r} className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold backdrop-blur">${LC.ROLES.find((x) => x.id === r).emoji} ${LC.ROLES.find((x) => x.id === r).label}</span>`)}
+            <span className="rounded-full bg-wine-500/70 px-3 py-1 text-xs font-bold">${LC.ARCH_LABEL[c.arch]}</span>
+            <span className="rounded-full bg-violet-500/70 px-3 py-1 text-xs font-bold">${c.dmg === 'AP' ? '🔮 Magic' : '⚔️ Physical'}</span>
+            <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold">Difficulty ${'🐾'.repeat(Math.max(1, Math.round((c.info?.difficulty || 5) / 3.4)))}</span>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function RuneChip({ name, big }) {
+    const r = LC.runeByName?.[name];
+    return html`<div className="flex items-center gap-2" title=${r ? clean(r.shortDesc) : name}>
+      ${r ? html`<img src=${r.img} alt="" className=${cx('rounded-full bg-[#1d0f26] p-0.5', big ? 'h-12 w-12' : 'h-8 w-8')}/>` : html`<span className="grid h-8 w-8 place-items-center rounded-full bg-violet-200 dark:bg-white/10">✦</span>`}
+      <span className=${cx('font-bold', big ? 'text-base' : 'text-sm')}>${name}</span></div>`;
+  }
+
+  function ChampList({ title, list, empty, showWhy }) {
+    return html`<div>
+      <div className="mb-2 text-sm font-bold">${title}</div>
+      ${list.length ? html`<ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">${list.map((x) => html`<li key=${x.c.id}>
+        <a href=${'#/wiki/champion/' + x.c.id} className="flex items-center gap-2 rounded-2xl p-1.5 transition hover:bg-violet-100 dark:hover:bg-white/5" title=${x.why || ''}>
+          <${CatAvatar} champ=${x.c} size=${36}/><span className="min-w-0"><span className="block truncate text-sm font-bold">${x.c.name}</span>
+          ${showWhy && x.why ? html`<span className="block truncate text-[11px] opacity-60">${x.why}</span>` : x.curated ? html`<span className="block text-[11px] opacity-60">kitty-verified</span>` : null}</span>
+        </a></li>`)}</ul>` : html`<p className="text-sm opacity-60">${empty}</p>`}
+    </div>`;
+  }
+
+  function ChampionDetail({ id }) {
+    const c = LC.byId[id];
+    const [d, setD] = useState(null);
+    const [role, setRole] = useState(c?.roles[0]);
+    useEffect(() => { setD(null); setRole(c?.roles[0]); if (c) LC.loadChampionDetail(id).then(setD).catch(() => setD(false)); window.scrollTo({ top: 0, behavior: 'smooth' }); }, [id]);
+    if (!c) return html`<${Card}>Unknown kitty 😿 <a className="font-bold underline" href="#/wiki">Back</a><//>`;
+    const b = LC.buildFor(c, role);
+    const rn = LC.RUNES[c.arch];
+    const plan = LC.PLAN[c.arch];
+    const spells = LC.SPELLS[role];
+    const counters = LC.countersOf(c), good = LC.goodVs(c), syn = LC.synergyList(c);
+    const phase = [['🌱', 'Early game', plan.early, '0–14 min'], ['⚔️', 'Mid game', plan.mid, '14–25 min'], ['👑', 'Late game', plan.late, '25+ min']];
+
+    return html`<div>
+      <${Hero2} c=${c}/>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="space-y-4 lg:col-span-2">
+          <${Card} className="anim-rise">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <${SectionTitle} icon="🛍️" sub=${'Kitty-recommended ' + LC.ARCH_LABEL[c.arch].toLowerCase() + ' build for patch ' + (LC.version || '–')}>Optimal build</${SectionTitle}>
+              ${c.roles.length > 1 && html`<div className="flex gap-1">${c.roles.map((r) => html`<button key=${r} onClick=${() => setRole(r)}
+                className=${cx('rounded-full px-3 py-1 text-xs font-bold', role === r ? 'bg-violet-600 text-white' : 'bg-violet-100 dark:bg-white/5')}>${LC.ROLES.find((x) => x.id === r).label}</button>`)}</div>`}
+            </div>
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-4">
+                <div><div className="mb-1 text-[11px] font-bold uppercase tracking-wider opacity-60">Start</div>
+                  <div className="flex gap-1.5"><${LC.ItemIcon} name=${b.start}/>${b.support && html`<span className="self-center opacity-40">→</span><${LC.ItemIcon} name=${b.support}/>`}<${LC.ItemIcon} name="Health Potion"/></div></div>
+                ${b.boots && html`<div><div className="mb-1 text-[11px] font-bold uppercase tracking-wider opacity-60">Boots</div><${LC.ItemIcon} name=${b.boots}/></div>`}
+                <div><div className="mb-1 text-[11px] font-bold uppercase tracking-wider opacity-60">Core</div>
+                  <div className="flex items-center gap-1.5">${b.core.map((n, i) => html`<${React.Fragment} key=${n}>${i > 0 && html`<span className="opacity-40">›</span>`}<${LC.ItemIcon} name=${n} size="h-12 w-12"/></${React.Fragment}>`)}</div></div>
+              </div>
+              <div><div className="mb-1 text-[11px] font-bold uppercase tracking-wider opacity-60">Situational</div>
+                <div className="flex flex-wrap gap-1.5">${b.situational.map((n) => html`<${LC.ItemIcon} key=${n} name=${n}/>`)}</div></div>
+              <div className="flex flex-wrap items-center gap-3 border-t border-violet-100 pt-3 dark:border-white/5">
+                <span className="text-[11px] font-bold uppercase tracking-wider opacity-60">Spells</span>
+                ${spells.map((s) => html`<span key=${s} className="flex items-center gap-1.5 text-sm font-bold"><${LC.Img} src=${LC.spellImg(s)} alt=${LC.SPELL_NAMES[s]} className="h-8 w-8 rounded-lg"/>${LC.SPELL_NAMES[s]}</span>`)}
+              </div>
+            </div>
+          <//>
+          <${Card} className="anim-rise">
+            <${SectionTitle} icon="✨">Runes</${SectionTitle}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2 rounded-2xl bg-violet-50 p-3 dark:bg-white/5">
+                <div className="text-[11px] font-bold uppercase tracking-wider opacity-60">${LC.runeByName?.[rn.keystone]?.tree || 'Primary'}</div>
+                <${RuneChip} name=${rn.keystone} big/>${rn.primary.map((n) => html`<${RuneChip} key=${n} name=${n}/>`)}
+              </div>
+              <div className="space-y-2 rounded-2xl bg-wine-50 p-3 dark:bg-white/5">
+                <div className="text-[11px] font-bold uppercase tracking-wider opacity-60">${LC.runeByName?.[rn.secondary[0]]?.tree || 'Secondary'}</div>
+                ${rn.secondary.map((n) => html`<${RuneChip} key=${n} name=${n}/>`)}
+                <div className="pt-2 text-[11px] font-bold uppercase tracking-wider opacity-60">Shards</div>
+                <div className="flex flex-wrap gap-1">${rn.shards.map((s, i) => html`<${Pill} key=${i}>${s}</${Pill}>`)}</div>
+              </div>
+            </div>
+          <//>
+          <${Card} className="anim-rise">
+            <${SectionTitle} icon="🗺️">How to play</${SectionTitle}>
+            <ol className="relative space-y-3 border-l-2 border-dashed border-violet-300 pl-5 dark:border-violet-400/30">
+              ${phase.map(([e, t, txt, time]) => html`<li key=${t} className="relative">
+                <span className="absolute -left-[33px] grid h-7 w-7 place-items-center rounded-full bg-white text-sm shadow dark:bg-[#2a1736]">${e}</span>
+                <div className="font-bold">${t} <span className="text-xs font-semibold opacity-50">${time}</span></div>
+                <p className="text-sm leading-relaxed opacity-85">${txt}</p></li>`)}
+            </ol>
+            <p className="mt-3 rounded-2xl bg-violet-50 p-3 text-sm dark:bg-white/5">💡 ${LC.ROLE_TIPS[role]}</p>
+            ${d && d.allytips?.length > 0 && html`<div className="mt-3"><div className="mb-1 text-sm font-bold">Tips from the Rift</div>
+              <ul className="space-y-1 text-sm opacity-85">${d.allytips.map((t, i) => html`<li key=${i} className="flex gap-2"><span>🐾</span><span>${clean(t)}</span></li>`)}</ul></div>`}
+          <//>
+          <${Card} className="anim-rise">
+            <${SectionTitle} icon="🪄">Abilities</${SectionTitle}>
+            ${d === null ? html`<div className="h-24 animate-pulse rounded-2xl bg-violet-100 dark:bg-white/5"></div>`
+              : d === false ? html`<p className="text-sm opacity-60">Couldn't load abilities (offline?).</p>`
+              : html`<ul className="space-y-3">
+                ${[{ k: 'P', name: d.passive.name, description: d.passive.description, img: LC.abilityImg('passive', d.passive.image.full) },
+                  ...d.spells.map((s, i) => ({ k: 'QWER'[i], name: s.name, description: s.description, img: LC.abilityImg('spell', s.image.full), cd: s.cooldownBurn }))].map((s) => html`
+                  <li key=${s.k} className="flex gap-3">
+                    <div className="relative shrink-0"><img src=${s.img} alt="" className="h-12 w-12 rounded-xl border-2 border-violet-300/60"/>
+                      <span className="absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-md bg-violet-700 text-[10px] font-black text-white">${s.k}</span></div>
+                    <div><div className="font-bold">${s.name} ${s.cd && html`<span className="text-xs font-semibold opacity-50">⏱ ${s.cd}s</span>`}</div>
+                      <p className="text-sm opacity-80">${clean(s.description)}</p></div>
+                  </li>`)}
+              </ul>`}
+          <//>
+        </div>
+        <div className="space-y-4">
+          <${Card} className="anim-rise space-y-4">
+            <${SectionTitle} icon="⚔️">Matchups</${SectionTitle}>
+            <${ChampList} title="😾 Countered by" list=${counters} empty="No hard counters known."/>
+            <${ChampList} title="😼 Good against" list=${good} empty="Plays fair with everyone."/>
+          <//>
+          <${Card} className="anim-rise"><${SectionTitle} icon="💞">Synergies</${SectionTitle}><${ChampList} title="" list=${syn} showWhy empty="A lone cat."/><//>
+          ${d && d.enemytips?.length > 0 && html`<${Card} className="anim-rise"><${SectionTitle} icon="🧠">Playing against ${c.name}</${SectionTitle}>
+            <ul className="space-y-1 text-sm opacity-85">${d.enemytips.map((t, i) => html`<li key=${i} className="flex gap-2"><span>⚠️</span><span>${clean(t)}</span></li>`)}</ul><//>`}
+          ${d && html`<${Card} className="anim-rise"><${SectionTitle} icon="📜">Lore</${SectionTitle}><p className="text-sm leading-relaxed opacity-80">${clean(d.blurb)}</p><//>`}
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function ItemDetail({ id }) {
+    const it = LC.itemById?.[id];
+    useEffect(() => window.scrollTo({ top: 0, behavior: 'smooth' }), [id]);
+    if (!it) return html`<${Card}>Unknown item 😿 <a className="font-bold underline" href="#/wiki">Back</a><//>`;
+    const from = (it.from || []).map((x) => LC.itemById[x]).filter(Boolean);
+    const into = (it.into || []).map((x) => LC.itemById[x]).filter(Boolean);
+    const users = LC.champions.filter((c) => { const b = LC.BUILDS[c.arch]; return [b.boots, ...b.core, ...b.situational, b.support].includes(it.name); });
+    return html`<div className="grid gap-4 lg:grid-cols-3">
+      <${Card} className="anim-rise lg:col-span-2">
+        <button onClick=${() => (location.hash = '#/wiki')} className="mb-3 text-xs font-bold text-violet-600 hover:underline dark:text-violet-300">← back to the Kitty Wiki</button>
+        <div className="flex items-center gap-4">
+          <img src=${it.img} alt="" className="h-20 w-20 rounded-2xl border-4 border-amber-300 shadow-lg"/>
+          <div><h1 className="font-display text-3xl font-bold">${it.name}</h1>
+            <div className="mt-1 flex flex-wrap gap-1.5"><${Pill} tone="amber">🪙 ${it.gold.total} gold</${Pill}>${it.gold.sell ? html`<${Pill}>sells for ${it.gold.sell}</${Pill}>` : null}
+              ${(it.tags || []).slice(0, 4).map((t) => html`<${Pill} key=${t} tone="wine">${t}</${Pill}>`)}</div></div>
+        </div>
+        ${it.plaintext && html`<p className="mt-4 font-semibold italic opacity-80">“${it.plaintext}”</p>`}
+        <p className="mt-3 whitespace-pre-line rounded-2xl bg-violet-50 p-4 text-sm leading-relaxed dark:bg-white/5">${clean(it.description)}</p>
+      <//>
+      <div className="space-y-4">
+        <${Card} className="anim-rise">
+          <${SectionTitle} icon="🧩">Recipe</${SectionTitle}>
+          <div className="mb-1 text-xs font-bold uppercase opacity-60">Builds from</div>
+          <div className="mb-3 flex flex-wrap gap-1.5">${from.length ? from.map((x) => html`<${LC.ItemIcon} key=${x.id} item=${x}/>`) : html`<span className="text-sm opacity-60">Basic item</span>`}</div>
+          <div className="mb-1 text-xs font-bold uppercase opacity-60">Builds into</div>
+          <div className="flex flex-wrap gap-1.5">${into.length ? into.map((x) => html`<${LC.ItemIcon} key=${x.id} item=${x}/>`) : html`<span className="text-sm opacity-60">Final item</span>`}</div>
+        <//>
+        <${Card} className="anim-rise"><${SectionTitle} icon="🐱">Kitties who build it</${SectionTitle}>
+          ${users.length ? html`<div className="flex flex-wrap gap-1">${users.slice(0, 18).map((c) => html`<a key=${c.id} href=${'#/wiki/champion/' + c.id} title=${c.name} className="transition hover:-translate-y-1"><${CatAvatar} champ=${c} size=${40}/></a>`)}</div>`
+            : html`<p className="text-sm opacity-60">Not in any kitty core build — situational pick.</p>`}<//>
+      </div>
+    </div>`;
+  }
+
+  function Browser() {
+    const [q, setQ] = LC.useLocalState('wikiQ', '');
+    const [kind, setKind] = LC.useLocalState('wikiKind', 'champions');
+    const [role, setRole] = useState('');
+    const ql = q.toLowerCase().trim();
+    const champs = useMemo(() => LC.champions.filter((c) => (!role || c.roles.includes(role)) && (c.name.toLowerCase().includes(ql) || c.title.toLowerCase().includes(ql))), [ql, role]);
+    const items = useMemo(() => LC.items.filter((i) => i.gold.total > 0 && i.name.toLowerCase().includes(ql) && (ql || i.gold.total >= 2200 || (i.tags || []).includes('Boots')))
+      .sort((a, b) => b.gold.total - a.gold.total), [ql]);
+    const show = (k) => kind === 'all' || kind === k;
+    const onEnter = (e) => {
+      if (e.key !== 'Enter') return;
+      if (show('champions') && champs[0]) location.hash = '#/wiki/champion/' + champs[0].id;
+      else if (items[0]) location.hash = '#/wiki/item/' + items[0].id;
+    };
+    return html`<div>
+      <${LC.Hero} eyebrow="Page 2 · Wiki" title="Kitty Wiki" champ=${LC.byId.Lux || LC.champions[0]}
+        text="Search any champion for builds, runes, game plan, counters and synergies — or any item for its stats and recipe."/>
+      <${Card} className="anim-rise mb-4">
+        <div className="relative">
+          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg">🔍</span>
+          <input value=${q} onInput=${(e) => setQ(e.target.value)} onKeyDown=${onEnter} placeholder="Search Ahri, Infinity Edge, Yuumi…" aria-label="Search champions and items"
+            className="w-full rounded-2xl border border-violet-200 bg-white py-3 pl-12 pr-4 text-base outline-none ring-violet-400 transition focus:ring-2 dark:border-violet-400/20 dark:bg-white/5"/>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <div className="inline-flex rounded-2xl bg-violet-100 p-1 dark:bg-white/5">
+            ${[['champions', '🐱 Champions'], ['items', '🛍️ Items'], ['all', 'All']].map(([k, l]) => html`<button key=${k} onClick=${() => setKind(k)}
+              className=${cx('rounded-xl px-3 py-1.5 text-sm font-bold transition', kind === k ? 'bg-white shadow dark:bg-violet-600' : 'opacity-70 hover:opacity-100')}>${l}</button>`)}
+          </div>
+          ${show('champions') && html`<${LC.RoleFilter} value=${role} onChange=${setRole}/>`}
+        </div>
+      <//>
+      ${show('champions') && html`<${Card} className="anim-rise mb-4">
+        <${SectionTitle} icon="🐱" sub=${champs.length + ' kitties'}>Champions</${SectionTitle}>
+        <div className="grid grid-cols-3 gap-1 xs:grid-cols-4 sm:grid-cols-6 md:grid-cols-8 xl:grid-cols-10">
+          ${champs.map((c) => html`<a key=${c.id} href=${'#/wiki/champion/' + c.id} className="group flex flex-col items-center rounded-2xl p-1.5 transition hover:bg-violet-100 dark:hover:bg-white/5">
+            <span className="transition duration-200 group-hover:-translate-y-1 group-hover:rotate-3"><${CatAvatar} champ=${c} size=${64}/></span>
+            <span className="w-full truncate text-center text-xs font-bold">${c.name}</span></a>`)}
+        </div>
+        ${!champs.length && html`<p className="py-6 text-center text-sm opacity-60">No champion kitty found.</p>`}
+      <//>`}
+      ${show('items') && html`<${Card} className="anim-rise">
+        <${SectionTitle} icon="🛍️" sub=${ql ? items.length + ' items' : 'Legendary items & boots — search to see everything'}>Items</${SectionTitle}>
+        <div className="grid grid-cols-1 gap-2 xs:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
+          ${items.slice(0, 160).map((it) => html`<a key=${it.id} href=${'#/wiki/item/' + it.id} className="flex items-center gap-3 rounded-2xl border border-violet-100 p-2 transition hover:-translate-y-0.5 hover:border-violet-300 dark:border-white/5">
+            <img src=${it.img} alt="" loading="lazy" className="h-10 w-10 rounded-xl"/>
+            <span className="min-w-0"><span className="block truncate text-sm font-bold">${it.name}</span><span className="text-xs opacity-60">🪙 ${it.gold.total}</span></span></a>`)}
+        </div>
+        ${!items.length && html`<p className="py-6 text-center text-sm opacity-60">${LC.offline ? 'Items need a connection to Data Dragon.' : 'No item found.'}</p>`}
+      <//>`}
+    </div>`;
+  }
+
+  LC.WikiPage = function WikiPage({ parts }) {
+    if (parts[1] === 'champion' && parts[2]) return html`<${ChampionDetail} id=${parts[2]}/>`;
+    if (parts[1] === 'item' && parts[2]) return html`<${ItemDetail} id=${parts[2]}/>`;
+    return html`<${Browser}/>`;
+  };
+})();

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>LoL Cats</title>
+  <meta name="description" content="League of Legends champions as cats: draft lab with win chance & suggestions, champion/item wiki, and a rude magic 8-ball kitty." />
+  <meta name="theme-color" content="#6d28d9" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    // apply the saved theme before first paint (no flash)
+    try {
+      var t = JSON.parse(localStorage.getItem('lolcats:theme'));
+      if (t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="css/styles.css" />
+  <!-- TailwindCSS (browser build, vendored so no build step / CDN is needed) -->
+  <script src="vendor/tailwind-browser.js"></script>
+  <style type="text/tailwindcss">
+    @custom-variant dark (&:where(.dark, .dark *));
+    @theme {
+      --font-display: 'Fredoka', 'Nunito', system-ui, sans-serif;
+      --font-sans: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      --breakpoint-xs: 23rem;
+      --color-wine-50: #fdf2f6;
+      --color-wine-100: #fbe4ed;
+      --color-wine-200: #f6c4d7;
+      --color-wine-300: #ee96b5;
+      --color-wine-400: #e0628f;
+      --color-wine-500: #c83e6e;
+      --color-wine-600: #a82a57;
+      --color-wine-700: #8a2147;
+      --color-wine-800: #6e1d3b;
+      --color-wine-900: #561a31;
+      --color-wine-950: #33091b;
+    }
+  </style>
+</head>
+<body class="font-sans text-[#2a1336] antialiased dark:text-violet-50">
+  <div id="root"></div>
+  <noscript><p style="padding:2rem;text-align:center">LoL Cats needs JavaScript to herd the kitties 🐱</p></noscript>
+
+  <!-- React 18 + htm (JSX-like templates without a build step), vendored -->
+  <script src="vendor/react.production.min.js"></script>
+  <script src="vendor/react-dom.production.min.js"></script>
+  <script src="vendor/htm.umd.js"></script>
+
+  <script src="js/data.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/cats.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/page-draft.js"></script>
+  <script src="js/page-wiki.js"></script>
+  <script src="js/page-oracle.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

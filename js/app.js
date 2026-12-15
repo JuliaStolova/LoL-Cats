@@ -75,7 +75,7 @@
       setHearts((h) => [...h, id]);
       setTimeout(() => setHearts((h) => h.filter((x) => x !== id)), 1100);
     };
-    return html`<div className="fixed bottom-3 right-3 z-30 flex items-end gap-1 sm:bottom-5 sm:right-5">
+    return html`<div className="fixed bottom-16 right-3 z-30 flex items-end gap-1 sm:bottom-20 sm:right-5">
       ${open && html`<div key=${quip} className="anim-pop mb-12 max-w-[190px] rounded-2xl rounded-br-sm border border-violet-200 bg-white px-3 py-2 text-xs font-semibold text-violet-900 shadow-lg dark:border-violet-400/20 dark:bg-[#2a1736] dark:text-violet-50">
         <div className="mb-0.5 flex items-center justify-between gap-2 text-[10px] font-black uppercase tracking-wider text-wine-500">${champ.name} cat
           <button onClick=${() => setOpen(false)} aria-label="Hide speech bubble" className="opacity-50 hover:opacity-100">✕</button></div>${quip}</div>`}

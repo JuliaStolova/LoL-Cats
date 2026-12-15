@@ -58,7 +58,7 @@ export async function handle(request) {
       if (op === 'match') return json(await riot(route, `/lol/match/v5/matches/${id}`), 200, 'public, max-age=86400');
       const tl = await riot(route, `/lol/match/v5/matches/${id}/timeline`);
       // slim the timeline down to what the site needs (gold per player per minute + key events)
-      const keep = new Set(['CHAMPION_KILL', 'ELITE_MONSTER_KILL', 'BUILDING_KILL']);
+      const keep = new Set(['CHAMPION_KILL', 'ELITE_MONSTER_KILL', 'BUILDING_KILL', 'ITEM_PURCHASED', 'ITEM_UNDO', 'ITEM_SOLD', 'SKILL_LEVEL_UP']);
       const slim = {
         metadata: tl.metadata,
         info: {
@@ -67,10 +67,11 @@ export async function handle(request) {
           frames: tl.info.frames.map((f) => ({
             timestamp: f.timestamp,
             participantFrames: Object.fromEntries(Object.entries(f.participantFrames).map(([pid, p]) => [pid,
-              { totalGold: p.totalGold, xp: p.xp, level: p.level, minionsKilled: p.minionsKilled, jungleMinionsKilled: p.jungleMinionsKilled }])),
+              { totalGold: p.totalGold, currentGold: p.currentGold, xp: p.xp, level: p.level, minionsKilled: p.minionsKilled, jungleMinionsKilled: p.jungleMinionsKilled, position: p.position }])),
             events: (f.events || []).filter((e) => keep.has(e.type)).map((e) => ({
               type: e.type, timestamp: e.timestamp, killerId: e.killerId, victimId: e.victimId, teamId: e.teamId, killerTeamId: e.killerTeamId,
               monsterType: e.monsterType, monsterSubType: e.monsterSubType, buildingType: e.buildingType, assistingParticipantIds: e.assistingParticipantIds,
+              position: e.position, bounty: e.bounty, shutdownBounty: e.shutdownBounty, participantId: e.participantId, itemId: e.itemId, beforeId: e.beforeId, afterId: e.afterId, skillSlot: e.skillSlot, levelUpType: e.levelUpType,
             })),
           })),
         },

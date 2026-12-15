@@ -1,5 +1,5 @@
-// Scheduled crawler: every few minutes, reads ranked games of the best players of one rank per region
-// and stores compact build records in Netlify Blobs. Needs RIOT_API_KEY.
+// Scheduled crawler: every few minutes, reads new ranked games of the best players of one rank group per region,
+// counts all 10 players of each game and adds them to running per-patch totals in Netlify Blobs. Needs RIOT_API_KEY.
 // Optional env: CRAWL_PLATFORMS (default "euw1,kr,na1"), CRAWL_SEEDS (players per region per run, default 2).
 import { getStore } from '@netlify/blobs';
 import { crawlOnce } from '../../server/builds-core.mjs';

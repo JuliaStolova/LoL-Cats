@@ -119,58 +119,83 @@
   const Label = ({ children }) => html`<div className="mb-1 text-[11px] font-bold uppercase tracking-wider opacity-60">${children}</div>`;
   const Skeleton = () => html`<div className="h-24 animate-pulse rounded-2xl bg-violet-100 dark:bg-white/5"></div>`;
 
-  /** Lane + rank pickers. Every lane can be chosen; the champion's usual lanes get a dot. */
-  function Filters({ c, role, setRole, bracket, setBracket, cov }) {
-    const counts = cov && (bracket === 'ALL' ? Object.values(cov).reduce((acc, x) => { Object.entries(x).forEach(([k, v]) => (acc[k] = (acc[k] || 0) + v)); return acc; }, {}) : cov[bracket] || {});
+  /** Lane + rank + player pickers. Every lane can be chosen; the champion's usual lanes get a dot. */
+  function Filters({ c, role, setRole, bracket, setBracket, who, setWho, cov }) {
+    const counts = cov && (bracket === 'ALL' ? Object.values(cov).reduce((acc, x) => { Object.entries(x).forEach(([k, v]) => (acc[k] = (acc[k] || 0) + v[who])); return acc; }, {})
+      : Object.fromEntries(Object.entries(cov[bracket] || {}).map(([k, v]) => [k, v[who]])));
     const chip = (on) => cx('inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold transition', on ? 'bg-violet-600 text-white shadow' : 'bg-white/70 hover:bg-violet-100 dark:bg-white/5');
     return html`<${Card} className="anim-rise space-y-3 !p-3 sm:!p-4">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 w-12 text-xs font-bold uppercase tracking-wider opacity-60">Lane</span>
+        <span className="mr-1 w-14 text-xs font-bold uppercase tracking-wider opacity-60">Lane</span>
         ${LC.ROLE_IDS.map((r) => { const R = LC.ROLES.find((x) => x.id === r); const n = counts?.[LC.POS[r]]; return html`<button key=${r} onClick=${() => setRole(r)} className=${chip(role === r)}
-          title=${c.roles.includes(r) ? `${c.name} is usually played here` : `Off-lane for ${c.name}`}>
+          title=${(c.roles.includes(r) ? `${c.name} is usually played here` : `Off-lane for ${c.name}`) + (n ? ` · ${n.toLocaleString()} games collected this patch` : '')}>
           <${LC.RoleIcon} role=${r} className="h-4 w-4"/>${R.label}${c.roles.includes(r) && html`<span className=${'h-1.5 w-1.5 rounded-full ' + (role === r ? 'bg-white' : 'bg-violet-500')}></span>`}
-          ${n ? html`<span className="text-[10px] opacity-60">${n}</span>` : null}</button>`; })}
+          ${n ? html`<span className="text-[10px] opacity-60">${n.toLocaleString()}</span>` : null}</button>`; })}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 w-12 text-xs font-bold uppercase tracking-wider opacity-60">Rank</span>
+        <span className="mr-1 w-14 text-xs font-bold uppercase tracking-wider opacity-60">Rank</span>
         ${LC.BRACKETS.map((b) => html`<button key=${b.id} onClick=${() => setBracket(b.id)} className=${chip(bracket === b.id) + ' !px-2.5 !py-1 !text-xs'}>
           ${b.color && html`<span className="h-2.5 w-2.5 rounded-full" style=${{ background: b.color }}></span>`}${b.label}</button>`)}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 w-14 text-xs font-bold uppercase tracking-wider opacity-60">Players</span>
+        <button onClick=${() => setWho('all')} className=${chip(who === 'all') + ' !px-2.5 !py-1 !text-xs'} title="Every player of every collected game in this rank">All players</button>
+        <button onClick=${() => setWho('best')} className=${chip(who === 'best') + ' !px-2.5 !py-1 !text-xs'} title="Only the top-of-rank players the kitties start from (highest LP, winning record): fewer games, stronger players">Best players only</button>
       </div>
     <//>`;
   }
 
-  const ItemWR = ({ id, wr, g, big }) => { const it = LC.itemById[String(id)]; return it ? html`<div className="flex flex-col items-center gap-0.5">
-    <${LC.ItemIcon} item=${it} size=${big ? 'h-12 w-12' : 'h-10 w-10'}/>${wr != null && html`<${LC.WinRate} wr=${wr} g=${g}/>`}</div>` : null; };
+  const pickTxt = (x) => x && x.pick != null ? (x.pick < 0.01 ? '<1%' : LC.pct(x.pick)) : '';
+  const ItemWR = ({ id, wr, g, pick, big }) => { const it = LC.itemById[String(id)]; return it ? html`<div className="flex flex-col items-center gap-0.5">
+    <${LC.ItemIcon} item=${it} size=${big ? 'h-12 w-12' : 'h-10 w-10'}/>${wr != null && html`<span className="flex flex-col items-center leading-tight"><${LC.WinRate} wr=${wr} g=${g}/>
+      ${pick != null && html`<span className="text-[10px] font-semibold opacity-60">picked ${pickTxt({ pick })}</span>`}</span>`}</div>` : null; };
+  /** Small "also picked" row: icon + win rate + how many games. */
+  const AltItems = ({ list, label = 'also picked' }) => list?.length ? html`<div className="mt-1 flex flex-wrap items-center gap-2 text-[10px]"><span className="font-bold opacity-50">${label}</span>
+    ${list.map((a) => html`<span key=${a.id} className="flex items-center gap-1" title=${`${LC.itemById[String(a.id)]?.name || ''}: ${LC.pct(a.wr)} WR in ${a.g.toLocaleString()} games`}>
+      <${LC.ItemIcon} item=${LC.itemById[String(a.id)]} size="h-7 w-7"/><${LC.WinRate} wr=${a.wr} g=${a.g} pick=${a.pick}/></span>`)}</div>` : null;
 
-  function StatsSource({ rec, c, bracket }) {
+  function StatsSource({ rec, bracket }) {
     const b = LC.BRACKETS.find((x) => x.id === bracket);
+    const low = rec.games < LC.SOLID_STATS_GAMES;
     return html`<p className="text-sm text-violet-900/60 dark:text-violet-100/60">
-      ${rec.games} ranked games by ${rec.players} of the best ${bracket === 'ALL' ? '' : b.label + ' '}players${rec.focus === 'mains' ? ` who main ${c.name}` : ''} · ${rec.patch === 'mixed' ? 'recent patches' : 'patch ' + rec.patch} · overall <${LC.WinRate} wr=${rec.wr} g=${rec.games}/>
-      ${rec.games < 30 && html`<span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">small sample</span>`}</p>`;
+      ${rec.games.toLocaleString()} ${bracket === 'ALL' ? '' : b.label + ' '}ranked games${rec.who === 'best' ? ' by the best players of the rank' : ' (all players)'} ·
+      ${rec.patch === 'previous' ? 'previous patch (this one is still filling)' : 'patch ' + rec.patch} · overall <${LC.WinRate} wr=${rec.wr} g=${rec.games}/>
+      ${low ? html`<span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800" title=${`Under ${LC.SOLID_STATS_GAMES} games: win rates can still move a lot`}>low confidence</span>`
+        : html`<span className="ml-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">solid sample</span>`}</p>`;
   }
 
   function StatsBuildCard({ c, role, bracket, stats }) {
     const r = stats.data.rec;
+    const st = r.start.best[0], boots = r.boots.best;
+    const pp = r.popularPath, coreKey = r.core.map((x) => x.id).join('-');
     return html`<${Card} className="anim-rise">
       <${SectionTitle} icon="bag">Build by win rate</${SectionTitle}>
-      <div className="-mt-2 mb-3"><${StatsSource} rec=${r} c=${c} bracket=${bracket}/></div>
+      <div className="-mt-2 mb-3"><${StatsSource} rec=${r} bracket=${bracket}/></div>
+      <p className="-mt-1 mb-3 text-xs opacity-60">Each option shows its win rate, the number of games it was picked in, and (in brackets) the share of all ${c.name} games that picked it. Options picked too rarely are left out so a lucky handful of games can't win.</p>
       <div className="space-y-4">
         <div className="flex flex-wrap gap-6">
-          ${r.start.length > 0 && html`<div><${Label}>Start</${Label}><div className="flex items-start gap-1">${r.start[0].ids.map((id, i) => html`<${LC.ItemIcon} key=${i} item=${LC.itemById[String(id)]}/>`)}</div>
-            <${LC.WinRate} wr=${r.start[0].wr} g=${r.start[0].g}/></div>`}
-          ${r.boots[0] && html`<div><${Label}>Boots</${Label}>${r.boots[0].id ? html`<${ItemWR} ...${r.boots[0]}/>` : html`<p className="text-sm opacity-70">No boots (<${LC.WinRate} wr=${r.boots[0].wr} g=${r.boots[0].g}/>)</p>`}</div>`}
+          ${st && html`<div><${Label}>Start</${Label}><div className="flex items-start gap-1">${st.id.map((id, i) => html`<${LC.ItemIcon} key=${i} item=${LC.itemById[String(id)]}/>`)}</div>
+            <${LC.WinRate} wr=${st.wr} g=${st.g} pick=${st.pick}/></div>`}
+          ${boots.length > 0 && html`<div><${Label}>Boots</${Label}>
+            <div className="flex flex-wrap items-start gap-3">${boots.map((x, i) => x.id ? html`<div key=${i} className=${i ? 'opacity-75' : ''}><${ItemWR} ...${x}/></div>`
+              : html`<p key=${i} className="text-sm opacity-70">No boots <${LC.WinRate} wr=${x.wr} g=${x.g} pick=${x.pick}/></p>`)}</div></div>`}
         </div>
         ${r.core.length > 0 && html`<div><${Label}>Core build, in order</${Label}>
           <div className="flex flex-wrap items-start gap-2">${r.core.map((x, i) => html`<${React.Fragment} key=${i}>${i > 0 && html`<span className="mt-3 opacity-40"><${LC.Icon} name="arrowRight" className="h-4 w-4"/></span>`}
             <div className="rounded-2xl bg-violet-50 p-2 dark:bg-white/5"><div className="mb-1 text-center text-[10px] font-black uppercase opacity-50">Item ${i + 1}</div><${ItemWR} ...${x} big/>
-              ${x.alts.length > 0 && html`<div className="mt-1.5 border-t border-violet-200/60 pt-1.5 text-center text-[10px] font-bold opacity-60 dark:border-white/10">or</div>
-                <div className="flex justify-center gap-1">${x.alts.map((a) => html`<div key=${a.id} title=${Math.round(a.wr * 100) + '% · ' + a.g + ' games'}><${LC.ItemIcon} item=${LC.itemById[String(a.id)]} size="h-8 w-8"/></div>`)}</div>`}
-            </div></${React.Fragment}>`)}</div></div>`}
-        ${r.late.length > 0 && html`<div><${Label}>Best late items (4th–6th)</${Label}><div className="flex flex-wrap gap-3">${r.late.map((x) => html`<${ItemWR} key=${x.id} ...${x}/>`)}</div></div>`}
+              ${x.alts?.length > 0 && html`<div className="mt-1.5 border-t border-violet-200/60 pt-1.5 dark:border-white/10"><${AltItems} list=${x.alts} label="or"/></div>`}
+            </div></${React.Fragment}>`)}</div>
+          ${pp && pp.ids.join('-') !== coreKey && html`<div className="mt-2 flex flex-wrap items-center gap-2 text-xs"><span className="font-bold opacity-60">Most popular order:</span>
+            ${pp.ids.map((id, i) => html`<${LC.ItemIcon} key=${i} item=${LC.itemById[String(id)]} size="h-7 w-7"/>`)}<${LC.WinRate} wr=${pp.wr} g=${pp.g} pick=${pp.pick}/></div>`}
+        </div>`}
+        ${r.late.length > 0 && html`<div><${Label}>Best other items (4th–6th)</${Label}><div className="flex flex-wrap gap-3">${r.late.map((x) => html`<${ItemWR} key=${x.id} ...${x}/>`)}</div></div>`}
         ${r.skills && html`<div><${Label}>Skill order</${Label}>
-          <div className="mb-2 flex flex-wrap items-center gap-2"><span className="font-display text-lg font-bold">${r.skills.order.replace(/>/g, ' › ')}</span><${LC.WinRate} wr=${r.skills.wr} g=${r.skills.g}/>
+          <div className="mb-2 flex flex-wrap items-center gap-2"><span className="font-display text-lg font-bold">${r.skills.order.replace(/>/g, ' › ')}</span><${LC.WinRate} wr=${r.skills.wr} g=${r.skills.g} pick=${r.skills.pick}/>
             ${r.skills.first && html`<span className="text-xs opacity-60">first levels: ${r.skills.first.split('').join(' › ')}</span>`}</div>
-          <${LC.SkillGrid} seq=${r.skills.seq} icons=${stats.icons}/></div>`}
+          ${(r.skills.alt || r.skills.popular) && html`<p className="mb-2 text-xs opacity-70">${[r.skills.popular && ['Most picked', r.skills.popular], r.skills.alt && (!r.skills.popular || r.skills.alt.order !== r.skills.popular.order) && ['Also good', r.skills.alt]].filter(Boolean).map(([l, x]) =>
+            html`<span key=${l} className="mr-3">${l}: <b>${x.order.replace(/>/g, ' › ')}</b> <${LC.WinRate} wr=${x.wr} g=${x.g}/></span>`)}</p>`}
+          <${LC.SkillGrid} seq=${r.skills.seq} icons=${stats.icons}/>
+          <p className="mt-1 text-[11px] opacity-50">Starting items and skill orders come from the ${r.timelineGames.toLocaleString()} games whose timelines were read.</p></div>`}
       </div>
       <${StatLinks} c=${c} role=${role}/>
     <//>`;
@@ -183,12 +208,12 @@
     </div>`;
   }
 
-  function StatsNote({ stats, bracket, role, c }) {
+  function StatsNote({ stats, bracket, role, c, who }) {
     const b = LC.BRACKETS.find((x) => x.id === bracket);
     const R = LC.ROLES.find((x) => x.id === role);
     const n = stats.data?.rec?.games || 0;
     const msg = stats.status === 'unavailable' ? "Win-rate stats aren't available on this copy of the site (they're collected on the Netlify version), so this is Riot's recommendation."
-      : `Not enough ${b.id === 'ALL' ? '' : b.label + ' '}${R.label} ${c.name} games collected yet (${n} so far, need ${LC.MIN_STATS_GAMES}). The kitties keep collecting every few minutes; until then this is Riot's recommendation.`;
+      : `Not enough ${b.id === 'ALL' ? '' : b.label + ' '}${R.label} ${c.name} games${who === 'best' ? ' from the best players' : ''} collected yet (${n.toLocaleString()} so far, need ${LC.MIN_STATS_GAMES}).${who === 'best' ? ' Try "All players" – it fills about ten times faster.' : ''} The kitties collect new games every few minutes; until then this is Riot's recommendation.`;
     return html`<p className="anim-rise flex gap-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-100"><${LC.Icon} name="info" className="mt-0.5 h-4 w-4"/><span>${msg}</span></p>`;
   }
 
@@ -233,18 +258,21 @@
     const [alt, setAlt] = useState(0);
     useEffect(() => setAlt(0), [rec]);
     if (!R) return html`<${Card}><${Skeleton}/><//>`;
-    const page = rec.runes[Math.min(alt, rec.runes.length - 1)];
-    const ids = page.ids;
+    const pages = rec.runes.best;
+    if (!pages.length) return null;
+    const page = pages[Math.min(alt, pages.length - 1)];
+    const ids = page.id;
     const pg = { primary: R.style[ids[0]], keystone: R.perk[ids[1]], minors: ids.slice(2, 5).map((i) => R.perk[i]), secondary: R.style[ids[5]], sec: ids.slice(6, 8).map((i) => R.perk[i]), shards: ids.slice(8).map((i) => R.perk[i]) };
-    const sp = rec.spells[0];
+    const sp = rec.spells.best[0];
     return html`<${Card} className="anim-rise">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <${SectionTitle} icon="sparkles" sub="Rune pages and spells ranked by win rate">Runes & spells</${SectionTitle}>
-        ${rec.runes.length > 1 && html`<div className="flex gap-1">${rec.runes.map((x, i) => html`<button key=${i} onClick=${() => setAlt(i)}
+        ${pages.length > 1 && html`<div className="flex gap-1">${pages.map((x, i) => html`<button key=${i} onClick=${() => setAlt(i)}
           className=${cx('rounded-full px-3 py-1 text-xs font-bold', alt === i ? 'bg-violet-600 text-white' : 'bg-violet-100 dark:bg-white/5')}>${i === 0 ? 'Best' : 'Alt ' + i} ${Math.round(x.wr * 100)}%</button>`)}</div>`}
       </div>
       <div key=${alt} className="anim-pop">
-        <p className="mb-2"><${LC.WinRate} wr=${page.wr} g=${page.g}/></p>
+        <p className="mb-2"><${LC.WinRate} wr=${page.wr} g=${page.g} pick=${page.pick}/>
+          ${rec.runes.popular && rec.runes.popular.id.join('.') !== ids.join('.') && html`<span className="ml-2 text-xs opacity-60">· most picked page: ${R.perk[rec.runes.popular.id[1]]?.name || ''} + ${R.style[rec.runes.popular.id[5]]?.name || ''} <${LC.WinRate} wr=${rec.runes.popular.wr} g=${rec.runes.popular.g} pick=${rec.runes.popular.pick}/></span>`}</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2 rounded-2xl bg-violet-50 p-3 dark:bg-white/5">
             <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider opacity-70">${pg.primary && html`<img src=${pg.primary.img} alt="" className="h-5 w-5"/>`}${pg.primary?.name}</div>
@@ -259,8 +287,8 @@
         </div>
         ${sp && html`<div className="mt-3 flex flex-wrap items-center gap-3">
           <${Label}>Summoner spells</${Label}>
-          ${sp.ids.map((id) => R.spell[id] && html`<span key=${id} className="flex items-center gap-1.5 text-sm font-bold"><img src=${R.spell[id].img} alt="" className="h-8 w-8 rounded-lg"/>${R.spell[id].name}</span>`)}
-          <${LC.WinRate} wr=${sp.wr} g=${sp.g}/>
+          ${sp.id.map((id) => R.spell[id] && html`<span key=${id} className="flex items-center gap-1.5 text-sm font-bold"><img src=${R.spell[id].img} alt="" className="h-8 w-8 rounded-lg"/>${R.spell[id].name}</span>`)}
+          <${LC.WinRate} wr=${sp.wr} g=${sp.g} pick=${sp.pick}/>
         </div>`}
       </div>
     <//>`;
@@ -321,7 +349,7 @@
   function GuideCard({ c, role, d, rec }) {
     const [ph, setPh] = useState('early');
     const fb = LC.buildFor(c, role);
-    const build = rec ? { start: rec.start[0]?.ids, core: rec.core.map((x) => x.id), late: rec.late.map((x) => x.id) }
+    const build = rec ? { start: rec.start.best[0]?.id, core: rec.core.map((x) => x.id), late: rec.late.map((x) => x.id) }
       : { start: [fb.start], core: fb.core, late: fb.situational };
     const g = LC.guideFor(c, role, { d, build, skills: rec?.skills });
     const R = LC.ROLES.find((x) => x.id === role);
@@ -342,9 +370,11 @@
     const c = LC.byId[id];
     const [d, setD] = useState(null);
     const [role, setRole] = useState(c?.roles[0]);
-    const [bracket, setBracket] = LC.useLocalState('wikiRank', () => { try { return JSON.parse(localStorage.getItem('lolcats:myBracket')) || 'ALL'; } catch { return 'ALL'; } });
+    const [rawBracket, setBracket] = LC.useLocalState('wikiRank', () => { try { return JSON.parse(localStorage.getItem('lolcats:myBracket')) || 'ALL'; } catch { return 'ALL'; } });
+    const bracket = LC.normBracket(rawBracket);
+    const [who, setWho] = LC.useLocalState('wikiWho', 'all');
     const { recs, sets, play } = useRiotData(c);
-    const stats = LC.useBuildStats(c, bracket, role);
+    const stats = LC.useBuildStats(c, bracket, role, who);
     if (d && stats.data) stats.icons = Object.fromEntries(d.spells.map((s, i) => ['QWER'[i], LC.abilityImg('spell', s.image.full)]));
     useEffect(() => { setD(null); setRole(c?.roles[0]); if (c) LC.loadChampionDetail(id).then(setD).catch(() => setD(false)); window.scrollTo({ top: 0, behavior: 'smooth' }); }, [id]);
     if (!c) return html`<${Card}>Unknown kitty. <a className="font-bold underline" href="#/wiki">Back</a><//>`;
@@ -354,10 +384,10 @@
       <${Hero2} c=${c}/>
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
-          <${Filters} c=${c} role=${role} setRole=${setRole} bracket=${bracket} setBracket=${setBracket} cov=${stats.data?.coverage}/>
+          <${Filters} c=${c} role=${role} setRole=${setRole} bracket=${bracket} setBracket=${setBracket} who=${who} setWho=${setWho} cov=${stats.data?.coverage}/>
           ${stats.status === 'loading' ? html`<${Card}><${Skeleton}/><//>`
             : stats.status === 'ok' ? html`<${StatsBuildCard} c=${c} role=${role} bracket=${bracket} stats=${stats}/><${StatsRunesCard} rec=${stats.data.rec} c=${c} bracket=${bracket}/>`
-            : html`<${StatsNote} stats=${stats} bracket=${bracket} role=${role} c=${c}/><${BuildCard} c=${c} role=${role} sets=${sets}/><${RunesCard} c=${c} role=${role} recs=${recs}/>`}
+            : html`<${StatsNote} stats=${stats} bracket=${bracket} role=${role} c=${c} who=${who}/><${BuildCard} c=${c} role=${role} sets=${sets}/><${RunesCard} c=${c} role=${role} recs=${recs}/>`}
           <${GuideCard} c=${c} role=${role} d=${d} rec=${stats.status === 'ok' ? stats.data.rec : null}/>
           <${Card} className="anim-rise">
             <${SectionTitle} icon="wand">Abilities</${SectionTitle}>

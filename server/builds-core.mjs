@@ -1,23 +1,23 @@
 // LoL Cats – build statistics from real ranked games.
 //
 // How it works
-//  • crawlOnce() runs on a schedule (netlify/functions/crawl.mjs). For every region it picks the next rank
-//    bracket and takes a few of the BEST players of that rank (top division, good win rate, enough games).
-//  • It reads their last 20 ranked Solo/Duo games. A champion that makes up a good share of those games counts
-//    as one of the player's mains. For main-champion games it also reads the timeline (starting items, skill order).
-//  • Only the seed player's own data is kept, as small records, per champion → rank bracket → role.
-//  • recommend() turns those records into a build: every choice is picked by win rate (smoothed so a 1-game
-//    100% win rate can't win), preferring games from players who main the champion.
+//  • crawlOnce() runs on a schedule (netlify/functions/crawl.mjs). Each run takes one rank group
+//    (Iron–Silver, Gold–Platinum, Emerald–Diamond, Master+) and, in every region, a few of the BEST players of that
+//    group (top division, winning record, highest LP). Those players are only the way in.
+//  • It reads their last 20 ranked Solo/Duo games (finished games, like match history) and records ALL 10 players of
+//    every game. Matchmaking puts players of similar rank together, so all 10 count for that rank group.
+//    Every 3rd game it also reads the timeline (starting items + skill order). Games already counted are skipped.
+//  • Nothing is stored per game: each champion+group+lane keeps running TOTALS per patch (games and wins for
+//    every item, item order, boots, rune page, spells, skill order…), for all players and for the "best players" only.
+//  • recommend() picks the option with the best win rate (smoothed, so a tiny sample can't win) and returns how many
+//    games picked every option.
 //
 // Storage is a tiny key/value interface { get(key) → json|null, set(key, json) } (Netlify Blobs in production).
 
-export const BRACKETS = [
-  { id: 'IRON_BRONZE', label: 'Iron–Bronze', tiers: ['BRONZE', 'IRON'] },
-  { id: 'SILVER', label: 'Silver', tiers: ['SILVER'] },
-  { id: 'GOLD', label: 'Gold', tiers: ['GOLD'] },
-  { id: 'PLATINUM', label: 'Platinum', tiers: ['PLATINUM'] },
-  { id: 'EMERALD', label: 'Emerald', tiers: ['EMERALD'] },
-  { id: 'DIAMOND', label: 'Diamond', tiers: ['DIAMOND'] },
+export const GROUPS = [
+  { id: 'IRON_SILVER', label: 'Iron–Silver', tiers: ['SILVER', 'BRONZE', 'IRON'] },
+  { id: 'GOLD_PLAT', label: 'Gold–Platinum', tiers: ['PLATINUM', 'GOLD'] },
+  { id: 'EMERALD_DIAMOND', label: 'Emerald–Diamond', tiers: ['DIAMOND', 'EMERALD'] },
   { id: 'MASTER_PLUS', label: 'Master+', tiers: ['CHALLENGER', 'GRANDMASTER', 'MASTER'], apex: true },
 ];
 export const ROLES = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
@@ -25,9 +25,10 @@ const PLATFORM_ROUTE = {
   br1: 'americas', la1: 'americas', la2: 'americas', na1: 'americas', eun1: 'europe', euw1: 'europe', tr1: 'europe', ru: 'europe', me1: 'europe',
   jp1: 'asia', kr: 'asia', oc1: 'sea', ph2: 'sea', sg2: 'sea', th2: 'sea', tw2: 'sea', vn2: 'sea',
 };
-const CAP = 300; // records kept per champion+bracket+role (newest win)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+const patchCmp = (a, b) => (a || '').localeCompare(b || '', undefined, { numeric: true });
+async function pool(items, n, fn) { const out = []; let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k], k); } })); return out; }
 
 // ---------------- Riot access with a simple per-region pacer ----------------
 export function riotClient(key, { perSecond = 12 } = {}) {
@@ -101,228 +102,252 @@ export function makeRecord(match, puuid, items, timeline) {
   return rec;
 }
 
+// ---------------- running totals ----------------
+const bump = (o, k, w) => { if (k == null || k === '') return; const e = o[k] || (o[k] = [0, 0]); e[0]++; e[1] += w; };
+const emptyAgg = () => ({ g: 0, w: 0, tg: 0, it: {}, s1: {}, s2: {}, s3: {}, path: {}, bo: {}, ru: {}, ks: {}, sp: {}, st: {}, so: {}, sq: {}, f3: {} });
+const KEYS3 = ['Q', 'W', 'E'];
+export const maxOrder = (sk) => {
+  const n = { Q: 0, W: 0, E: 0 }, done = [];
+  for (const ch of sk) if (ch in n && ++n[ch] === 5) done.push(ch);
+  KEYS3.forEach((k) => !done.includes(k) && done.push(k));
+  return sk.length >= 11 ? done.join('>') : null;
+};
+export function addRecord(A, r) {
+  A.g++; A.w += r.w;
+  new Set(r.it).forEach((id) => bump(A.it, id, r.w));
+  if (r.it[0]) bump(A.s1, r.it[0], r.w);
+  if (r.it[1]) bump(A.s2, r.it[1], r.w);
+  if (r.it[2]) bump(A.s3, r.it[2], r.w);
+  if (r.it.length >= 3) bump(A.path, r.it.slice(0, 3).join('-'), r.w);
+  bump(A.bo, r.bo, r.w);
+  if (r.ru) { bump(A.ru, r.ru.join('.'), r.w); bump(A.ks, r.ru[1], r.w); }
+  bump(A.sp, r.sp.join(','), r.w);
+  if (r.sk != null) {
+    A.tg++;
+    if (r.st?.length) bump(A.st, r.st.join(','), r.w);
+    const mo = maxOrder(r.sk);
+    if (mo) { bump(A.so, mo, r.w); bump(A.sq, mo + '|' + r.sk.slice(0, 15), r.w); }
+    if (r.sk.length >= 3) bump(A.f3, r.sk.slice(0, 3), r.w);
+  }
+}
+const LIMITS = { s1: 40, s2: 40, s3: 40, path: 80, ru: 60, sp: 20, st: 30, sq: 40, f3: 12, it: 150 };
+function prune(A) {
+  for (const [k, max] of Object.entries(LIMITS)) {
+    const e = Object.entries(A[k]);
+    if (e.length > max * 1.5) A[k] = Object.fromEntries(e.sort((a, b) => b[1][0] - a[1][0]).slice(0, max));
+  }
+}
+export function mergeAgg(list) {
+  const A = emptyAgg();
+  for (const x of list) {
+    if (!x) continue;
+    A.g += x.g; A.w += x.w; A.tg += x.tg;
+    for (const k of Object.keys(A)) if (typeof A[k] === 'object') for (const [o, [g, w]] of Object.entries(x[k] || {})) { const e = A[k][o] || (A[k][o] = [0, 0]); e[0] += g; e[1] += w; }
+  }
+  return A;
+}
+
 // ---------------- crawling ----------------
-async function seedsFor(riot, platform, bracket, page) {
+async function seedsFor(riot, platform, group, page) {
   let entries;
-  if (bracket.apex) {
+  if (group.apex) {
     const lists = await Promise.all(['challengerleagues', 'grandmasterleagues', 'masterleagues'].map((l) =>
-      riot(platform, `/lol/league/v4/${l}/by-queue/RANKED_SOLO_5x5`).then((x) => (x.entries || []).map((e) => ({ ...e, tier: x.tier }))).catch(() => [])));
+      riot(platform, `/lol/league/v4/${l}/by-queue/RANKED_SOLO_5x5`).then((x) => x.entries || []).catch(() => [])));
     entries = lists.flat();
   } else {
-    const tier = bracket.tiers[page % bracket.tiers.length];
-    entries = await riot(platform, `/lol/league/v4/entries/RANKED_SOLO_5x5/${tier}/I?page=${1 + Math.floor(page / bracket.tiers.length) % 6}`);
+    const tier = group.tiers[page % group.tiers.length];
+    entries = await riot(platform, `/lol/league/v4/entries/RANKED_SOLO_5x5/${tier}/I?page=${1 + (Math.floor(page / group.tiers.length) % 8)}`);
   }
-  // "best players of this rank": enough games, winning record, highest LP first
-  const minGames = bracket.apex ? 60 : 40;
+  const minGames = group.apex ? 60 : 40;
   return entries.filter((e) => e.puuid && e.wins + e.losses >= minGames && e.wins / (e.wins + e.losses) >= 0.52)
     .sort((a, b) => (b.leaguePoints - a.leaguePoints) || (b.wins / (b.wins + b.losses) - a.wins / (a.wins + a.losses)))
     .map((e) => e.puuid);
 }
 
-/** Process one seed player: returns records. */
-async function crawlSeed(riot, route, puuid, items, budget, maxAgeDays) {
-  const ids = await riot(route, `/lol/match/v5/matches/by-puuid/${puuid}/ids?queue=420&type=ranked&start=0&count=20`);
-  budget.used += 1;
-  const matches = [];
-  for (const id of ids) {
-    if (budget.used >= budget.max) break;
-    budget.used += 1;
-    try { matches.push(await riot(route, `/lol/match/v5/matches/${id}`)); } catch (e) { if (e.status === 401 || e.status === 403) throw e; }
-  }
-  const fresh = matches.filter((m) => Date.now() - m.info.gameCreation < maxAgeDays * 86400000);
-  const champ = (m) => m.info.participants.find((x) => x.puuid === puuid)?.championId;
-  const counts = {};
-  fresh.forEach((m) => (counts[champ(m)] = (counts[champ(m)] || 0) + 1));
-  const mains = new Set(Object.entries(counts).filter(([, n]) => n >= 3 && n / Math.max(1, fresh.length) >= 0.2).map(([c]) => Number(c)));
+/** One seed player → records for all 10 players of each of their new games. */
+async function crawlSeed(riot, route, seed, items, bud, seen, opt, stats) {
+  const ids = await riot(route, `/lol/match/v5/matches/by-puuid/${seed}/ids?queue=420&type=ranked&start=0&count=20`);
+  bud.used++;
+  const fresh = ids.filter((id) => !seen.has(hash(id)));
+  stats.skipped += ids.length - fresh.length;
+  const room = Math.max(0, bud.max - bud.used);
+  const todo = fresh.slice(0, room);
+  bud.used += todo.length;
+  const matches = (await pool(todo, 4, (id) => riot(route, `/lol/match/v5/matches/${id}`).catch((e) => { if (e.status === 401 || e.status === 403) throw e; return null; }))).filter(Boolean);
+  const recent = matches.filter((m) => Date.now() - m.info.gameCreation < opt.maxAgeDays * 86400000 && m.info.gameDuration >= 600);
+  stats.old += matches.length - recent.length;
+  // every Nth game: timeline for starting items + skill order of all 10 players
+  const tlFor = recent.filter((_, i) => i % opt.timelineEvery === 0).slice(0, Math.max(0, bud.max - bud.used));
+  bud.used += tlFor.length;
+  const tls = await pool(tlFor, 4, (m) => riot(route, `/lol/match/v5/matches/${m.metadata.matchId}/timeline`).catch(() => null));
+  const tlById = new Map(tlFor.map((m, i) => [m.metadata.matchId, tls[i]]));
   const recs = [];
-  let timelines = 0;
-  for (const m of fresh) {
-    const isMain = mains.has(champ(m));
-    let tl = null;
-    if (isMain && timelines < 8 && budget.used < budget.max) {
-      budget.used += 1; timelines++;
-      tl = await riot(route, `/lol/match/v5/matches/${m.metadata.matchId}/timeline`).catch(() => null);
+  for (const m of matches) seen.add(hash(m.metadata.matchId));
+  for (const m of recent) {
+    const tl = tlById.get(m.metadata.matchId) || null;
+    for (const p of m.info.participants) {
+      const r = makeRecord(m, p.puuid, items, tl);
+      if (r) { r.best = p.puuid === seed ? 1 : 0; recs.push(r); }
     }
-    const r = makeRecord(m, puuid, items, tl);
-    if (r) { r.m = isMain ? 1 : 0; recs.push(r); }
   }
+  stats.matches += recent.length;
   return recs;
 }
 
-/** One scheduled run. Returns a small summary. */
-export async function crawlOnce({ key, store, platforms = ['euw1'], seedsPerRun = 2, budget = 60, maxAgeDays = 30, riot = riotClient(key), log = () => {} }) {
+/** One scheduled run. */
+export async function crawlOnce({ key, store, platforms = ['euw1'], seedsPerRun = 2, budget = 60, maxAgeDays = 30, timelineEvery = 3, riot = riotClient(key), log = () => {} }) {
+  const t0 = Date.now();
   const items = await loadItems();
-  const state = (await store.get('state')) || { regions: {}, totals: { records: 0, seeds: 0 }, perBracket: {} };
-  const out = [];
-  const errors = [];
+  let state = await store.get('state2');
+  if (!state) state = { cursor: 0, regions: {}, totals: { games: 0, records: 0, seeds: 0 }, perGroup: {} };
+  const G = GROUPS[state.cursor % GROUPS.length];
+  state.cursor = (state.cursor + 1) % GROUPS.length;
+  const records = [], errors = [], stats = { matches: 0, skipped: 0, old: 0, seeds: 0 };
   await Promise.all(platforms.map(async (platform) => {
     const route = PLATFORM_ROUTE[platform];
     if (!route) return;
-    const rs = (state.regions[platform] ||= { cursor: 0, brackets: {}, seen: [] });
-    const B = BRACKETS[rs.cursor % BRACKETS.length];
-    rs.cursor = (rs.cursor + 1) % BRACKETS.length;
-    const bs = (rs.brackets[B.id] ||= { queue: [], page: 0 });
+    const rs = (state.regions[platform] ||= { groups: {}, seen: [] });
+    const gs = (rs.groups[G.id] ||= { queue: [], page: 0 });
+    const seen = new Set(rs.seen);
     const bud = { used: 0, max: budget };
     try {
-      if (bs.queue.length < seedsPerRun) {
-        const seen = new Set(rs.seen);
-        const fresh = (await seedsFor(riot, platform, B, bs.page)).filter((p) => !seen.has(hash(p)));
-        bud.used += B.apex ? 3 : 1;
-        bs.page++;
-        bs.queue.push(...fresh.slice(0, 40));
+      if (gs.queue.length < seedsPerRun) {
+        const got = await seedsFor(riot, platform, G, gs.page);
+        bud.used += G.apex ? 3 : 1;
+        gs.page++;
+        gs.queue.push(...got.slice(0, 40));
       }
-      for (let i = 0; i < seedsPerRun && bs.queue.length && bud.used < bud.max - 5; i++) {
-        const puuid = bs.queue.shift();
-        rs.seen.push(hash(puuid));
-        if (rs.seen.length > 4000) rs.seen.splice(0, rs.seen.length - 4000);
-        const recs = await crawlSeed(riot, route, puuid, items, bud, maxAgeDays);
-        recs.forEach((r) => { r.b = B.id; r.g = platform; });
-        out.push(...recs);
-        state.totals.seeds++;
+      for (let i = 0; i < seedsPerRun && gs.queue.length && bud.used < bud.max - 4; i++) {
+        const seed = gs.queue.shift();
+        stats.seeds++;
+        records.push(...await crawlSeed(riot, route, seed, items, bud, seen, { maxAgeDays, timelineEvery }, stats));
       }
-    } catch (e) {
-      errors.push(`${platform}: ${e.message}`);
-      log(platform, e.message);
-    }
+    } catch (e) { errors.push(`${platform}: ${e.message}`); log(platform, e.message); }
+    rs.seen = [...seen].slice(-15000);
   }));
 
-  // merge into per-champion blobs (one read+write per champion)
+  // fold the records into running totals: one blob per champion + rank group
   const byChamp = {};
-  out.forEach((r) => (byChamp[r.c] ||= []).push(r));
-  const champs = Object.keys(byChamp);
-  for (let i = 0; i < champs.length; i += 8) {
-    await Promise.all(champs.slice(i, i + 8).map(async (c) => {
-      const doc = (await store.get('c/' + c)) || { recs: {} };
-      byChamp[c].forEach((r) => {
-        const arr = ((doc.recs[r.b] ||= {})[r.r] ||= []);
-        const { c: _c, b: _b, r: _r, ...slim } = r;
-        arr.push(slim);
-        if (arr.length > CAP) arr.splice(0, arr.length - CAP);
-      });
-      doc.updated = Date.now();
-      await store.set('c/' + c, doc);
-    }));
-  }
-  out.forEach((r) => (state.perBracket[r.b] = (state.perBracket[r.b] || 0) + 1));
-  state.totals.records += out.length;
+  records.forEach((r) => (byChamp[r.c] ||= []).push(r));
+  await pool(Object.keys(byChamp), 12, async (c) => {
+    const k = `t/${c}/${G.id}`;
+    const doc = (await store.get(k)) || { patch: null, cur: {}, prev: null };
+    for (const r of byChamp[c]) {
+      let bucket;
+      if (!doc.patch || patchCmp(r.v, doc.patch) > 0) { if (doc.patch) doc.prev = { patch: doc.patch, data: doc.cur }; doc.patch = r.v; doc.cur = {}; }
+      if (r.v === doc.patch) bucket = doc.cur;
+      else if (doc.prev && r.v === doc.prev.patch) bucket = doc.prev.data;
+      else continue; // older than the previous patch: ignore
+      const role = (bucket[r.r] ||= { all: emptyAgg(), best: emptyAgg() });
+      addRecord(role.all, r);
+      if (r.best) addRecord(role.best, r);
+    }
+    for (const b of [doc.cur, doc.prev?.data]) if (b) Object.values(b).forEach((x) => { prune(x.all); prune(x.best); });
+    doc.updated = Date.now();
+    await store.set(k, doc);
+  });
+  state.totals.games += stats.matches;
+  state.totals.records += records.length;
+  state.totals.seeds += stats.seeds;
+  state.perGroup[G.id] = (state.perGroup[G.id] || 0) + stats.matches;
   state.lastRun = Date.now();
   state.lastErrors = errors;
-  if (out.length) state.lastData = Date.now();
-  await store.set('state', state);
-  return { records: out.length, champions: champs.length, errors };
+  await store.set('state2', state);
+  return { group: G.id, ...stats, records: records.length, champions: Object.keys(byChamp).length, ms: Date.now() - t0, errors };
 }
 
 // ---------------- recommendations ----------------
-const PRIOR = 10; // smoothing: every option starts as if it had 10 games at 50%
+const PRIOR = 10; // smoothing: every option starts as if it had 10 games at a 50% win rate
 const swr = (w, g) => (w + PRIOR / 2) / (g + PRIOR);
-
-function tally(recs, keyFn) {
-  const m = new Map();
-  recs.forEach((r) => {
-    const k = keyFn(r);
-    if (k == null || k === '') return;
-    const e = m.get(k) || { k, g: 0, w: 0 };
-    e.g++; e.w += r.w;
-    m.set(k, e);
-  });
-  return [...m.values()];
-}
-/** Best options by smoothed win rate among options with enough games. */
-function best(recs, keyFn, { min = 3, share = 0.06, top = 3 } = {}) {
-  const t = tally(recs, keyFn);
-  const total = recs.length;
+/** Options sorted by smoothed win rate, among options picked often enough. */
+function rank(obj, total, { min = 5, share = 0.03, top = 4, skip } = {}) {
   const need = Math.max(min, Math.ceil(total * share));
-  let ok = t.filter((e) => e.g >= need);
-  if (!ok.length) ok = t.filter((e) => e.g >= Math.min(need, 2));
-  if (!ok.length) ok = t;
-  return ok.map((e) => ({ ...e, wr: e.w / e.g, s: swr(e.w, e.g), pick: e.g / Math.max(1, total) }))
-    .sort((a, b) => b.s - a.s || b.g - a.g).slice(0, top);
-}
-const maxOrder = (sk) => {
-  const n = { Q: 0, W: 0, E: 0 }, done = [];
-  for (const ch of sk) if (ch in n && ++n[ch] === 5) done.push(ch);
-  ['Q', 'W', 'E'].forEach((k) => !done.includes(k) && done.push(k));
-  return sk.length >= 11 ? done.join('>') : null;
-};
-
-export function recommend(doc, bracket, role) {
-  const brackets = bracket === 'ALL' ? BRACKETS.map((b) => b.id) : [bracket];
-  let recs = brackets.flatMap((b) => doc?.recs?.[b]?.[role] || []);
-  if (!recs.length) return null;
-  // newest patch first; fall back to older data only when the new patch has too few games
-  const patches = [...new Set(recs.map((r) => r.v))].sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
-  let patch = 'mixed';
-  if (recs.filter((r) => r.v === patches[0]).length >= 25) { recs = recs.filter((r) => r.v === patches[0]); patch = patches[0]; }
-  // focus on the players who main this champion when there are enough of their games
-  const mains = recs.filter((r) => r.m);
-  const focus = mains.length >= 20 ? 'mains' : 'all';
-  if (focus === 'mains') recs = mains;
-  const games = recs.length, wins = recs.reduce((a, r) => a + r.w, 0);
-
-  // core build: greedy path, each next item chosen by win rate among games that built the previous ones
-  const core = [];
-  let pool = recs.filter((r) => r.it?.length);
-  for (let i = 0; i < 3 && pool.length >= 3; i++) {
-    const opts = best(pool, (r) => r.it[i], { min: 2, share: 0.08, top: 3 });
-    if (!opts.length) break;
-    core.push({ id: Number(opts[0].k), g: opts[0].g, wr: opts[0].wr, alts: opts.slice(1).map((o) => ({ id: Number(o.k), g: o.g, wr: o.wr })) });
-    pool = pool.filter((r) => r.it[i] === Number(opts[0].k));
-  }
-  const coreIds = new Set(core.map((c) => c.id));
-  const late = [];
-  const lateMap = new Map();
-  recs.forEach((r) => (r.it || []).slice(3).forEach((id) => { if (coreIds.has(id)) return; const e = lateMap.get(id) || { id, g: 0, w: 0 }; e.g++; e.w += r.w; lateMap.set(id, e); }));
-  [...lateMap.values()].filter((e) => e.g >= 2).map((e) => ({ ...e, wr: e.w / e.g, s: swr(e.w, e.g) })).sort((a, b) => b.s - a.s).slice(0, 6).forEach((e) => late.push(e));
-
-  const withTl = recs.filter((r) => r.sk || r.st);
-  const runes = best(recs.filter((r) => r.ru), (r) => r.ru.join('.'), { top: 3 }).map((e) => ({ ids: e.k.split('.').map(Number), g: e.g, wr: e.wr }));
-  const keystones = best(recs.filter((r) => r.ru), (r) => r.ru[1], { top: 3 }).map((e) => ({ id: Number(e.k), g: e.g, wr: e.wr }));
+  const all = Object.entries(obj || {}).filter(([k]) => !skip || !skip(k)).map(([k, [g, w]]) => ({ k, g, w, wr: w / g, pick: g / Math.max(1, total), s: swr(w, g) }));
+  let ok = all.filter((e) => e.g >= need);
+  if (!ok.length) ok = all.filter((e) => e.g >= Math.min(need, 3));
   return {
-    bracket, role, patch, focus, games, wr: wins / games, players: new Set(recs.map((r) => r.pid)).size, timelineGames: withTl.length,
-    core, late,
-    boots: best(recs, (r) => r.bo, { top: 3 }).map((e) => ({ id: Number(e.k), g: e.g, wr: e.wr })),
-    start: best(withTl.filter((r) => r.st?.length), (r) => r.st.join(','), { min: 2, top: 2 }).map((e) => ({ ids: e.k.split(',').map(Number), g: e.g, wr: e.wr })),
-    runes, keystones,
-    spells: best(recs, (r) => r.sp.join(','), { top: 2 }).map((e) => ({ ids: e.k.split(',').map(Number), g: e.g, wr: e.wr })),
-    skills: (() => {
-      const sk = withTl.filter((r) => r.sk && r.sk.length >= 11);
-      const ord = best(sk, (r) => maxOrder(r.sk), { min: 2, top: 2 });
-      if (!ord.length) return null;
-      const top = sk.filter((r) => maxOrder(r.sk) === ord[0].k);
-      const first = best(top, (r) => r.sk.slice(0, 3), { min: 1, top: 1 })[0];
-      const seq = best(top, (r) => r.sk.slice(0, 15), { min: 1, top: 1 })[0];
-      return { order: ord[0].k, g: ord[0].g, wr: ord[0].wr, first: first?.k, seq: seq?.k, alt: ord[1] ? { order: ord[1].k, g: ord[1].g, wr: ord[1].wr } : null };
-    })(),
+    best: ok.sort((a, b) => b.s - a.s || b.g - a.g).slice(0, top),
+    popular: all.sort((a, b) => b.g - a.g)[0] || null,
   };
 }
+const slim = (e, f = (k) => Number(k)) => e && { id: f(e.k), g: e.g, wr: e.wr, pick: e.pick };
 
-/** Counts per bracket & role (to show where data exists). */
-export function coverage(doc) {
-  const out = {};
-  for (const b of BRACKETS) for (const r of ROLES) { const n = doc?.recs?.[b.id]?.[r]?.length || 0; if (n) (out[b.id] ||= {})[r] = n; }
-  return out;
+export function recommend(A, meta = {}) {
+  if (!A || !A.g) return null;
+  const total = A.g;
+  const p = rank(A.path, total, { min: 5, share: 0.02, top: 3 });
+  let core = [];
+  if (p.best.length) {
+    const ids = p.best[0].k.split('-').map(Number);
+    core = ids.map((id, i) => {
+      const slot = A['s' + (i + 1)];
+      const sg = slot?.[id] || [0, 0];
+      const alts = rank(slot, total, { top: 4, skip: (k) => Number(k) === id }).best.slice(0, 2);
+      return { id, g: sg[0], wr: sg[0] ? sg[1] / sg[0] : null, pick: sg[0] / total, alts: alts.map((e) => slim(e)) };
+    });
+  } else {
+    core = ['s1', 's2', 's3'].map((s) => rank(A[s], total, { top: 3 })).filter((r) => r.best.length)
+      .map((r) => ({ ...slim(r.best[0]), alts: r.best.slice(1, 3).map((e) => slim(e)) }));
+  }
+  const coreIds = new Set(core.map((c) => c.id));
+  const late = rank(A.it, total, { top: 6, share: 0.04, skip: (k) => coreIds.has(Number(k)) }).best.map((e) => slim(e));
+  const pack = (r, f) => ({ best: r.best.map((e) => slim(e, f)), popular: slim(r.popular, f) });
+  const split = (sep) => (k) => k.split(sep).map(Number);
+  const tg = A.tg;
+  const so = rank(A.so, tg, { min: 3, top: 2 });
+  let skills = null;
+  if (so.best.length) {
+    const order = so.best[0].k;
+    const seqs = Object.entries(A.sq).filter(([k]) => k.startsWith(order + '|')).sort((a, b) => b[1][0] - a[1][0]);
+    const f3 = rank(A.f3, tg, { min: 2, top: 1 });
+    skills = { order, g: so.best[0].g, wr: so.best[0].wr, pick: so.best[0].pick, seq: seqs[0]?.[0].split('|')[1] || null, first: f3.best[0]?.k || null,
+      alt: so.best[1] ? { order: so.best[1].k, g: so.best[1].g, wr: so.best[1].wr } : null, popular: so.popular && so.popular.k !== order ? { order: so.popular.k, g: so.popular.g, wr: so.popular.wr } : null };
+  }
+  return {
+    ...meta, games: total, wr: A.w / total, timelineGames: tg,
+    core, popularPath: p.popular ? { ids: p.popular.k.split('-').map(Number), g: p.popular.g, wr: p.popular.wr, pick: p.popular.pick } : null,
+    late,
+    boots: pack(rank(A.bo, total, { top: 3 })),
+    start: pack(rank(A.st, tg, { min: 3, top: 2 }), split(',')),
+    runes: pack(rank(A.ru, total, { min: 5, share: 0.02, top: 3 }), split('.')),
+    spells: pack(rank(A.sp, total, { top: 2 }), split(',')),
+    skills,
+  };
 }
 
 // ---------------- HTTP handler for /api/builds ----------------
 const json = (body, status = 200, cache = 'no-store') => new Response(JSON.stringify(body), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': cache, 'access-control-allow-origin': '*' },
 });
+export const MIN_GAMES = 50;
 
 export async function handleBuilds(request, store) {
   const url = new URL(request.url);
   const op = url.searchParams.get('op') || 'champ';
   if (op === 'status') {
-    const [s, beat] = await Promise.all([store.get('state').then((x) => x || {}), store.get('heartbeat').catch(() => null)]);
-    return json({ lastRun: s.lastRun || null, lastData: s.lastData || null, totals: s.totals || { records: 0, seeds: 0 }, perBracket: s.perBracket || {},
-      regions: Object.keys(s.regions || {}), lastErrors: s.lastErrors || [], heartbeat: beat }, 200, 'public, max-age=30');
+    const [s, beat] = await Promise.all([store.get('state2').then((x) => x || {}), store.get('heartbeat').catch(() => null)]);
+    return json({ lastRun: s.lastRun || null, totals: s.totals || {}, perGroup: s.perGroup || {}, regions: Object.keys(s.regions || {}), lastErrors: s.lastErrors || [], heartbeat: beat }, 200, 'public, max-age=30');
   }
   if (op === 'champ') {
     const id = url.searchParams.get('id') || '';
-    const bracket = url.searchParams.get('bracket') || 'ALL';
+    const group = url.searchParams.get('group') || 'ALL';
     const role = url.searchParams.get('role') || '';
-    if (!/^\d{1,4}$/.test(id) || !(bracket === 'ALL' || BRACKETS.some((b) => b.id === bracket)) || !ROLES.includes(role)) return json({ error: 'bad-request' }, 400);
-    const doc = await store.get('c/' + id);
-    return json({ id: Number(id), updated: doc?.updated || null, coverage: coverage(doc), rec: doc ? recommend(doc, bracket, role) : null }, 200, 'public, max-age=600');
+    const who = url.searchParams.get('who') === 'best' ? 'best' : 'all';
+    if (!/^\d{1,4}$/.test(id) || !(group === 'ALL' || GROUPS.some((g) => g.id === group)) || !ROLES.includes(role)) return json({ error: 'bad-request' }, 400);
+    const docs = await Promise.all(GROUPS.map((g) => store.get(`t/${id}/${g.id}`).then((d) => [g.id, d])));
+    // coverage: games per group & lane on the current patch (all players)
+    const coverage = {};
+    let patch = null;
+    docs.forEach(([, d]) => { if (d?.patch && patchCmp(d.patch, patch) > 0) patch = d.patch; });
+    docs.forEach(([gid, d]) => { if (!d) return; const b = d.patch === patch ? d.cur : d.prev?.patch === patch ? d.prev.data : null; if (b) for (const [r, x] of Object.entries(b)) (coverage[gid] ||= {})[r] = { all: x.all.g, best: x.best.g }; });
+    const pick = (usePrev) => mergeAgg(docs.filter(([gid]) => group === 'ALL' || gid === group).map(([, d]) => {
+      if (!d) return null;
+      const b = usePrev ? (d.prev?.patch && patchCmp(d.prev.patch, patch) < 0 ? d.prev.data : d.patch !== patch ? d.cur : null) : (d.patch === patch ? d.cur : d.prev?.patch === patch ? d.prev.data : null);
+      return b?.[role]?.[who];
+    }));
+    let A = pick(false), used = patch, previous = false;
+    if (A.g < MIN_GAMES) { const B = pick(true); if (B.g > A.g) { A = B; previous = true; used = null; } }
+    return json({ id: Number(id), patch, previous, coverage, rec: recommend(A, { group, role, who, patch: previous ? 'previous' : used }) }, 200, 'public, max-age=600');
   }
   return json({ error: 'bad-op' }, 400);
 }

@@ -1,0 +1,8 @@
+{
+  "name": "lol-cats",
+  "private": true,
+  "description": "Static site; this file only lists the dependency of the Netlify functions (build stats storage).",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.13"
+  }
+}

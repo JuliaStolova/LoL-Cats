@@ -241,16 +241,17 @@
     };
 
     // fetch with one or two polite retries when Riot's rate limit (429) is hit
-    const getMatch = async (id, tries = 2) => {
-      try { return await LC.riotApi({ op: 'match', platform, id }); }
+    const callRiot = async (params, tries = 2) => {
+      try { return await LC.riotApi(params); }
       catch (e) {
-        if (e.status !== 429 || !tries) return null;
+        if (e.status !== 429 || !tries) throw e;
         const wait = Math.min(30, Number(e.retryAfter) || 10);
-        setState((s) => ({ ...s, progress: (s.progress || '') + ` · Riot says slow down, waiting ${wait}s…` }));
+        setState((s) => ({ ...s, progress: (s.progress ? s.progress + ' · ' : '') + `Riot says slow down, waiting ${wait}s…` }));
         await new Promise((r) => setTimeout(r, wait * 1000));
-        return getMatch(id, tries - 1);
+        return callRiot(params, tries - 1);
       }
     };
+    const getMatch = (id) => callRiot({ op: 'match', platform, id }).catch(() => null);
 
     const search = async (n = count) => {
       const p = parsed();
@@ -258,12 +259,12 @@
       setLinks(LC.playerLinks(p.name, p.tag, platform));
       setState({ status: 'loading' });
       try {
-        const prof = await LC.riotApi({ op: 'profile', platform, id: `${p.name}#${p.tag}`, count: n });
+        const prof = await callRiot({ op: 'profile', platform, id: `${p.name}#${p.tag}`, count: n });
         const matches = [];
         for (let i = 0; i < prof.matchIds.length; i += 3) {
           const batch = await Promise.all(prof.matchIds.slice(i, i + 3).map((id) => getMatch(id)));
           matches.push(...batch.filter(Boolean));
-          setState({ status: 'loading', progress: matches.length + '/' + prof.matchIds.length });
+          setState({ status: 'loading', progress: matches.length + '/' + prof.matchIds.length + '…' });
         }
         finish(prof, matches, (id) => LC.riotApi({ op: 'timeline', platform, id }));
       } catch (e) {
@@ -304,7 +305,7 @@
         </div>
         ${links && html`<div className="anim-rise mt-3 flex flex-wrap items-center gap-2"><span className="text-xs font-bold opacity-60">Open on:</span>
           ${links.map(([n, u]) => html`<a key=${n} href=${u} target="_blank" rel="noopener" className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-violet-600 to-wine-600 px-3 py-1.5 text-xs font-bold text-white shadow hover:brightness-110">${n}<${Icon} name="external" className="h-3 w-3"/></a>`)}</div>`}
-        ${st.status === 'loading' && st.progress && html`<p className="mt-2 text-sm opacity-70">Loading matches ${st.progress}…</p>`}
+        ${st.status === 'loading' && st.progress && html`<p className="mt-2 text-sm opacity-70">${/^\d/.test(st.progress) ? 'Loading matches ' : ''}${st.progress}</p>`}
         ${st.status === 'error' && html`<p className="mt-3 rounded-2xl bg-rose-100 p-3 text-sm font-semibold text-rose-800 dark:bg-rose-500/15 dark:text-rose-200"><${Icon} name="catSad" className="mr-1 h-5 w-5 align-[-4px]"/>${st.msg}</p>`}
       <//>
 

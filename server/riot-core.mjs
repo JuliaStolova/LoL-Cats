@@ -42,7 +42,7 @@ export async function handle(request) {
       const id = url.searchParams.get('id') || '';
       const m = id.match(/^(.{3,16})#([^#]{2,5})$/u);
       if (!m) return json({ error: 'bad-riot-id', message: 'Use the format Name#TAG' }, 400);
-      const count = Math.min(Math.max(parseInt(url.searchParams.get('count') || '10', 10) || 10, 1), 20);
+      const count = Math.min(Math.max(parseInt(url.searchParams.get('count') || '10', 10) || 10, 1), 30);
       const queue = url.searchParams.get('queue');
       const account = await riot(accountRoute, `/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(m[1].trim())}/${encodeURIComponent(m[2].trim())}`);
       const [summoner, ranks, matchIds] = await Promise.all([

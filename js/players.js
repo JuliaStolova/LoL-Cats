@@ -34,6 +34,7 @@
       const e = new Error((body && body.message) || 'Live lookup unavailable');
       e.code = body?.error || (r.status === 404 && !body ? 'no-function' : 'http-' + r.status);
       if ((r.status === 404 || r.status === 405) && !body?.error) e.code = 'no-function';
+      e.status = r.status; e.retryAfter = body?.retryAfter;
       throw e;
     }
     return body;
@@ -275,7 +276,7 @@
   };
 
   // ---------------- demo data (when no API key is configured) ----------------
-  LC.demoProfile = function (name = 'Kitty', tag = 'MEOW') {
+  LC.demoProfile = function (name = 'Kitty', tag = 'MEOW', count = 10) {
     const rnd = mulberry(LC.hash(name + tag));
     const pick = (a) => a[Math.floor(rnd() * a.length)];
     const roles = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
@@ -287,7 +288,7 @@
     const tier = pick(['SILVER', 'GOLD', 'PLATINUM', 'EMERALD']);
     const puuid = 'demo-' + name;
     const matches = [], timelines = {};
-    for (let g = 0; g < 10; g++) {
+    for (let g = 0; g < count; g++) {
       const win = rnd() < 0.55;
       const dur = Math.round(1500 + rnd() * 900);
       const minutes = dur / 60;

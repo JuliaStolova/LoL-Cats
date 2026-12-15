@@ -217,6 +217,7 @@
   function PlayersTab({ main, setMain }) {
     const [q, setQ] = LC.useLocalState('playerQ', '');
     const [platform, setPlatform] = LC.useLocalState('playerRegion', 'euw1');
+    const [count, setCount] = LC.useLocalState('playerCount', 10);
     const [state, setState] = useState({ status: 'idle' });
     const [links, setLinks] = useState(null);
     const [prevMain, setPrevMain] = useState(null);
@@ -233,22 +234,34 @@
       setState({ status: 'done', profile, sums, tier, tierText: solo ? LC.tierLabel(solo) : 'Gold', ranked: !!solo, mostPlayed: top && { id: top[0], n: top[1] }, getTimeline });
     };
 
-    const runDemo = (p = parsed() || { name: 'Kitty', tag: 'MEOW' }) => {
-      const demo = LC.demoProfile(p.name, p.tag);
+    const runDemo = (p = parsed() || { name: 'Kitty', tag: 'MEOW' }, n = count) => {
+      const demo = LC.demoProfile(p.name, p.tag, n);
       finish(demo, demo.matches, async (id) => demo.timelines[id]);
       setState((s) => ({ ...s, demo: true }));
     };
 
-    const search = async () => {
+    // fetch with one or two polite retries when Riot's rate limit (429) is hit
+    const getMatch = async (id, tries = 2) => {
+      try { return await LC.riotApi({ op: 'match', platform, id }); }
+      catch (e) {
+        if (e.status !== 429 || !tries) return null;
+        const wait = Math.min(30, Number(e.retryAfter) || 10);
+        setState((s) => ({ ...s, progress: (s.progress || '') + ` · Riot says slow down, waiting ${wait}s…` }));
+        await new Promise((r) => setTimeout(r, wait * 1000));
+        return getMatch(id, tries - 1);
+      }
+    };
+
+    const search = async (n = count) => {
       const p = parsed();
       if (!p) { setState({ status: 'error', msg: 'Write the Riot ID as Name#TAG (for example Faker#KR1).' }); return; }
       setLinks(LC.playerLinks(p.name, p.tag, platform));
       setState({ status: 'loading' });
       try {
-        const prof = await LC.riotApi({ op: 'profile', platform, id: `${p.name}#${p.tag}`, count: 10 });
+        const prof = await LC.riotApi({ op: 'profile', platform, id: `${p.name}#${p.tag}`, count: n });
         const matches = [];
         for (let i = 0; i < prof.matchIds.length; i += 3) {
-          const batch = await Promise.all(prof.matchIds.slice(i, i + 3).map((id) => LC.riotApi({ op: 'match', platform, id }).catch(() => null)));
+          const batch = await Promise.all(prof.matchIds.slice(i, i + 3).map((id) => getMatch(id)));
           matches.push(...batch.filter(Boolean));
           setState({ status: 'loading', progress: matches.length + '/' + prof.matchIds.length });
         }
@@ -278,8 +291,17 @@
             className="rounded-2xl border border-violet-200 bg-white px-3 py-3 font-bold dark:border-violet-400/20 dark:bg-[#2a1736]">
             ${LC.REGIONS.map(([v, l]) => html`<option key=${v} value=${v}>${l}</option>`)}
           </select>
-          <${Btn} variant="primary" className="!px-6 !py-3 !text-base" onClick=${search} disabled=${st.status === 'loading'}>${st.status === 'loading' ? 'Searching…' : html`<${Icon} name="search" className="h-4 w-4"/>Search`}</${Btn}>
+          <${Btn} variant="primary" className="!px-6 !py-3 !text-base" onClick=${() => search()} disabled=${st.status === 'loading'}>${st.status === 'loading' ? 'Searching…' : html`<${Icon} name="search" className="h-4 w-4"/>Search`}</${Btn}>
         </form>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold opacity-60">Games:</span>
+          <div className="inline-flex rounded-xl bg-violet-100 p-0.5 dark:bg-white/5" role="radiogroup" aria-label="Number of games">
+            ${[10, 20, 30].map((n) => html`<button key=${n} type="button" role="radio" aria-checked=${count === n} disabled=${st.status === 'loading'}
+              onClick=${() => { if (n === count) return; setCount(n); if (st.status === 'done') (st.demo ? runDemo(undefined, n) : search(n)); }}
+              className=${cx('rounded-lg px-3 py-1 text-sm font-bold transition disabled:opacity-50', count === n ? 'bg-white text-violet-800 shadow dark:bg-violet-600 dark:text-white' : 'text-violet-700 hover:text-violet-900 dark:text-violet-200')}>${n}</button>`)}
+          </div>
+          ${count > 10 && html`<span className="text-[11px] opacity-50">More games take a little longer to load.</span>`}
+        </div>
         ${links && html`<div className="anim-rise mt-3 flex flex-wrap items-center gap-2"><span className="text-xs font-bold opacity-60">Open on:</span>
           ${links.map(([n, u]) => html`<a key=${n} href=${u} target="_blank" rel="noopener" className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-violet-600 to-wine-600 px-3 py-1.5 text-xs font-bold text-white shadow hover:brightness-110">${n}<${Icon} name="external" className="h-3 w-3"/></a>`)}</div>`}
         ${st.status === 'loading' && st.progress && html`<p className="mt-2 text-sm opacity-70">Loading matches ${st.progress}…</p>`}

@@ -318,6 +318,26 @@
     <//>`;
   }
 
+  function GuideCard({ c, role, d, rec }) {
+    const [ph, setPh] = useState('early');
+    const fb = LC.buildFor(c, role);
+    const build = rec ? { start: rec.start[0]?.ids, core: rec.core.map((x) => x.id), late: rec.late.map((x) => x.id) }
+      : { start: [fb.start], core: fb.core, late: fb.situational };
+    const g = LC.guideFor(c, role, { d, build, skills: rec?.skills });
+    const R = LC.ROLES.find((x) => x.id === role);
+    const tabs = [['early', 'sprout', 'Early game', '0–14 min'], ['mid', 'swords', 'Mid game', '14–25 min'], ['late', 'crown', 'Late game', '25+ min']];
+    return html`<${Card} className="anim-rise">
+      <${SectionTitle} icon="map" sub=${`${c.name} ${R.label} guide · ${LC.ARCH_LABEL[c.arch]}`}>How to play</${SectionTitle}>
+      <div className="mb-3 flex flex-wrap gap-1.5" role="tablist">${tabs.map(([k, ic, l, t]) => html`<button key=${k} role="tab" aria-selected=${ph === k} onClick=${() => setPh(k)}
+        className=${cx('inline-flex items-center gap-1.5 rounded-2xl px-3 py-2 text-sm font-bold transition', ph === k ? 'bg-violet-600 text-white shadow' : 'bg-violet-100 text-violet-800 hover:bg-violet-200 dark:bg-white/5 dark:text-violet-200')}>
+        <${LC.Icon} name=${ic} className="h-4 w-4"/>${l}<span className="text-[11px] font-semibold opacity-60">${t}</span></button>`)}</div>
+      <div key=${ph + role} className="anim-fade space-y-2.5 text-sm leading-relaxed">${g[ph].map((t, i) => html`<p key=${i} className=${i === 0 ? 'font-semibold' : 'opacity-85'}>${t}</p>`)}</div>
+      <p className="mt-3 flex gap-2 rounded-2xl bg-violet-50 p-3 text-sm dark:bg-white/5"><span className="mt-0.5 text-amber-500"><${LC.Icon} name="bulb" className="h-4 w-4"/></span><span>${LC.ROLE_TIPS[role]}</span></p>
+      ${d && d.allytips?.length > 0 && html`<div className="mt-3"><div className="mb-1 text-sm font-bold">Classic tips from Riot</div>
+        <ul className="space-y-1 text-sm opacity-85">${d.allytips.map((t, i) => html`<li key=${i} className="flex gap-2"><span className="mt-0.5 text-violet-500"><${LC.Icon} name="paw" className="h-3.5 w-3.5"/></span><span>${clean(t)}</span></li>`)}</ul></div>`}
+    <//>`;
+  }
+
   function ChampionDetail({ id }) {
     const c = LC.byId[id];
     const [d, setD] = useState(null);
@@ -328,9 +348,7 @@
     if (d && stats.data) stats.icons = Object.fromEntries(d.spells.map((s, i) => ['QWER'[i], LC.abilityImg('spell', s.image.full)]));
     useEffect(() => { setD(null); setRole(c?.roles[0]); if (c) LC.loadChampionDetail(id).then(setD).catch(() => setD(false)); window.scrollTo({ top: 0, behavior: 'smooth' }); }, [id]);
     if (!c) return html`<${Card}>Unknown kitty. <a className="font-bold underline" href="#/wiki">Back</a><//>`;
-    const plan = LC.planFor(c, role) || LC.PLAN[c.arch];
     const counters = LC.countersOf(c), good = LC.goodVs(c), syn = LC.synergyList(c);
-    const phase = [['sprout', 'Early game', plan.early, '0–14 min'], ['swords', 'Mid game', plan.mid, '14–25 min'], ['crown', 'Late game', plan.late, '25+ min']];
 
     return html`<div>
       <${Hero2} c=${c}/>
@@ -340,18 +358,7 @@
           ${stats.status === 'loading' ? html`<${Card}><${Skeleton}/><//>`
             : stats.status === 'ok' ? html`<${StatsBuildCard} c=${c} role=${role} bracket=${bracket} stats=${stats}/><${StatsRunesCard} rec=${stats.data.rec} c=${c} bracket=${bracket}/>`
             : html`<${StatsNote} stats=${stats} bracket=${bracket} role=${role} c=${c}/><${BuildCard} c=${c} role=${role} sets=${sets}/><${RunesCard} c=${c} role=${role} recs=${recs}/>`}
-          <${Card} className="anim-rise">
-            <${SectionTitle} icon="map">How to play</${SectionTitle}>
-            <ol className="relative space-y-3 border-l-2 border-dashed border-violet-300 pl-5 dark:border-violet-400/30">
-              ${phase.map(([e, t, txt, time]) => html`<li key=${t} className="relative">
-                <span className="absolute -left-[33px] grid h-7 w-7 place-items-center rounded-full bg-white text-violet-600 shadow dark:bg-[#2a1736] dark:text-violet-300"><${LC.Icon} name=${e} className="h-4 w-4"/></span>
-                <div className="font-bold">${t} <span className="text-xs font-semibold opacity-50">${time}</span></div>
-                <p className="text-sm leading-relaxed opacity-85">${txt}</p></li>`)}
-            </ol>
-            <p className="mt-3 flex gap-2 rounded-2xl bg-violet-50 p-3 text-sm dark:bg-white/5"><span className="mt-0.5 text-amber-500"><${LC.Icon} name="bulb" className="h-4 w-4"/></span><span>${LC.ROLE_TIPS[role]}</span></p>
-            ${d && d.allytips?.length > 0 && html`<div className="mt-3"><div className="mb-1 text-sm font-bold">Classic tips from Riot</div>
-              <ul className="space-y-1 text-sm opacity-85">${d.allytips.map((t, i) => html`<li key=${i} className="flex gap-2"><span className="mt-0.5 text-violet-500"><${LC.Icon} name="paw" className="h-3.5 w-3.5"/></span><span>${clean(t)}</span></li>`)}</ul></div>`}
-          <//>
+          <${GuideCard} c=${c} role=${role} d=${d} rec=${stats.status === 'ok' ? stats.data.rec : null}/>
           <${Card} className="anim-rise">
             <${SectionTitle} icon="wand">Abilities</${SectionTitle}>
             ${d === null ? html`<div className="h-24 animate-pulse rounded-2xl bg-violet-100 dark:bg-white/5"></div>`

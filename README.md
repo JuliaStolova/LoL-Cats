@@ -17,13 +17,16 @@
 
 ### 2. 📚 Kitty Wiki
 - Search any **champion** to see, per role: the build (starting items, boots, first item, next items, situational), rune pages with shards, summoner spells, an early/mid/late game plan, Riot's playstyle ratings and tips, abilities, counters, good matchups and synergies.
+- **Builds by win rate, per lane and per rank**: pick any of the 5 lanes and a rank (Iron–Bronze … Master+). A crawler on Netlify reads ranked Solo/Duo games of the **best players of each rank** (top division, winning record) in EUW, KR and NA, notices which champions they main, and picks the starting items, boots, core build order, late items, rune page, summoner spells and skill order with the highest win rate (smoothed, so tiny samples can't win). Every choice shows its win rate and number of games. When there aren't enough games yet, the page says so and shows Riot's recommendation instead.
+- **Long guides**: 250+ words each for early, mid and late game, for every champion and lane, built from the lane, the champion's archetype and traits, its own abilities, its current build and its matchups.
 - **Always current patch**: the patch number comes from Data Dragon, and runes, summoner spells and item sets come live from Riot's own in-client recommendations (via [CommunityDragon](https://www.communitydragon.org/)). Items Riot has removed are filtered out. Champions without a Riot item set fall back to a curated build made only of current items.
 - Links to live win-rate builds on u.gg, op.gg, Lolalytics and DPM.lol.
 - Search any **item** to see its stats, gold cost, recipe (builds from and into) and which champions build it.
 
 ### 3. 🔎 Players & 🔮 Magic 8-Ball
 - **Player search** by Riot ID (`Name#TAG`) and region, with one-click links to **DPM.lol**, op.gg, u.gg, League of Graphs and Porofessor. DPM.lol has no public API and is behind Cloudflare, so the site links to it instead of reading from it.
-- **Match history** (when the Riot proxy is set up, see below): rank, most-played champion (whose cat becomes your mascot), champion icons with their kitty, items, badges (MVP, multikills, first blood, solo kills, won lane…), an objective scoreboard (dragons with their element, voidgrubs, herald, baron, towers, inhibitors), a gold-lead chart over time, "you had a lead and lost it at minute X" moments and a kitty score for every player.
+- **Match history** (when the Riot proxy is set up, see below): rank, most-played champion (whose cat becomes your mascot), champion icons with their kitty, items, badges (MVP, multikills, first blood, solo kills, won lane…), an objective scoreboard (dragons with their element, voidgrubs, herald, baron, towers, inhibitors), a gold-lead chart over time, "you had a lead and lost it at minute X" moments and a kitty score from 0 to 100 for every player, with **MVP** (best on the winning team) and **ACE** (best on the losing team).
+- **What to work on**: mistakes found in each game, like early deaths, deaths right before the enemy took an objective, dying with unspent gold, overextending, losing a lane lead, low farm or vision, no Control Wards. Plus what went well.
 - **You vs your rank**: CS/min, CS at 10, gold/min, damage/min, damage share, kill participation, KDA, deaths, vision and control wards compared with the average player of the same rank **and role**, for your recent games and for each single game.
 - **Playstyle tags** like *Aggressive jungler*, *Passive laner*, *Invader*, *Roamer*, *Farmer*, *Vision master*, *Splitpusher*, *Late game player*…, worked out from Riot's match data.
 - **Demo mode** shows all of this with sample data when there's no API key.
@@ -53,11 +56,16 @@ js/cat-looks.js     per-champion cat look specs
 js/cats.js          the SVG cat renderer + nav icons
 js/icons.js         the SVG icon set (no emoji anywhere)
 js/live.js          live Riot runes/spells/item sets from CommunityDragon
+js/builds.js        win-rate build stats client
+js/guide.js         early/mid/late guide writer
 js/players.js       Riot API client, match scoring, timeline analysis, demo data
 js/ui.js            shared components (cards, buttons, champion picker…)
 js/page-*.js        the pages
 js/app.js           nav, theme, router (hash-based), mascot
 server/riot-core.mjs        Riot API proxy (optional)
+server/builds-core.mjs      build crawler + win-rate recommendations
+netlify/functions/crawl.mjs scheduled crawler (Netlify)
+netlify/functions/builds.mjs /api/builds
 netlify/functions/riot.mjs  Netlify wrapper → /api/riot
 api/riot.mjs                Vercel wrapper → /api/riot
 vendor/             React, ReactDOM, htm, Tailwind browser build
@@ -80,7 +88,9 @@ python3 -m http.server 8000
 2. Add it as an environment variable named `RIOT_API_KEY`:
    - Netlify: Site configuration → Environment variables.
    - Vercel: Project → Settings → Environment Variables.
-3. Redeploy. The Players page now loads real profiles and matches.
+3. Redeploy. The Players page now loads real profiles and matches, and the build crawler (`netlify/functions/crawl.mjs`, every 3 minutes) starts collecting games into Netlify Blobs. Check its progress at `/api/builds?op=status`.
+   - Optional: `CRAWL_PLATFORMS` (default `euw1,kr,na1`) and `CRAWL_SEEDS` (players per region per run, default 2).
+   - The crawler uses about a third of a development key's rate limit, leaving the rest for player searches. A development key expires every 24 h, and the crawler stops until you paste a new one.
 
 GitHub Pages can't run functions, so there the Players page offers the DPM.lol / op.gg links and demo mode only.
 

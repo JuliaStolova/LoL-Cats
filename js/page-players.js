@@ -10,8 +10,10 @@
   const ROLE_NAME = LC.ROLE_NAME;
   const Icon = LC.Icon;
   const TIER_TONE = { IRON: '#7c6f6a', BRONZE: '#a0613c', SILVER: '#8f9bb3', GOLD: '#d4a017', PLATINUM: '#2fb3a7', EMERALD: '#10b981', DIAMOND: '#5b8def', MASTER: '#a855f7', GRANDMASTER: '#e11d48', CHALLENGER: '#f59e0b' };
-  const scoreTone = (s) => (s >= 7.5 ? 'good' : s >= 5 ? 'violet' : 'bad');
-  const scoreWord = (s) => (s >= 8.5 ? 'MVP purr-formance' : s >= 7 ? 'Great' : s >= 5.5 ? 'Solid' : s >= 4 ? 'Meh' : 'Rough game');
+  const scoreTone = (s) => (s >= 75 ? 'good' : s >= 50 ? 'violet' : 'bad');
+  const scoreWord = (s) => (s >= 85 ? 'Purr-fect game' : s >= 70 ? 'Great' : s >= 55 ? 'Solid' : s >= 40 ? 'Meh' : 'Rough game');
+  const sc = (v) => Math.round(v);
+  const MvpAce = ({ p }) => (p.mvp ? html`<span className="rounded-md bg-amber-400 px-1 text-[9px] font-black text-amber-950" title="Best score on the winning team">MVP</span>` : p.ace ? html`<span className="rounded-md bg-violet-500 px-1 text-[9px] font-black text-white" title="Best score on the losing team">ACE</span>` : null);
   const BLUE = '#3b82f6', RED = '#e11d48';
 
   /** The real League champion square, with a little kitty sitting to its left. */
@@ -80,9 +82,9 @@
         <thead><tr className="text-left opacity-60"><th className="p-1">${us ? 'Your team' : 'Enemy team'}</th><th>KDA</th><th>CS</th><th>Damage</th><th>Gold</th><th className="text-right">Score</th></tr></thead>
         <tbody>${rows.map((p) => html`<tr key=${p.puuid} className=${cx('border-t border-violet-200/40', p.puuid === me && 'font-black')}>
           <td className="p-1"><div className="flex items-center gap-2"><${ChampIcon} champ=${LC.byId[p.championName] || LC.champions.find((c) => c.key === String(p.championId))} size=${28} level=${p.champLevel}/>
-            <span className="max-w-28 truncate">${p.riotIdGameName || p.championName}</span></div></td>
+            <span className="max-w-28 truncate">${p.riotIdGameName || p.championName}</span><${MvpAce} p=${p}/></div></td>
           <td>${p.kills}/${p.deaths}/${p.assists}</td><td>${p.totalMinionsKilled + p.neutralMinionsKilled}</td><td>${num(p.totalDamageDealtToChampions)}</td><td>${num(p.goldEarned)}</td>
-          <td className="text-right"><${Pill} tone=${scoreTone(p.score)} className="!text-[10px]">${p.score.toFixed(1)}</${Pill}></td></tr>`)}</tbody>
+          <td className="text-right"><${Pill} tone=${scoreTone(p.score)} className="!text-[10px]">${sc(p.score)}</${Pill}></td></tr>`)}</tbody>
       </table></div>`;
   }
 
@@ -112,10 +114,11 @@
     const roleName = ROLE_NAME[s.role];
     return html`<div className="anim-rise mt-3 space-y-3 border-t border-violet-100 pt-3 dark:border-white/5">
       <div className="flex flex-wrap items-center gap-2">
-        <${Pill} tone=${scoreTone(s.teamScore)}>Your team ${s.teamScore.toFixed(1)}/10</${Pill}><${Pill} tone=${scoreTone(s.enemyScore)}>Enemy team ${s.enemyScore.toFixed(1)}/10</${Pill}>
+        <${Pill} tone=${scoreTone(s.teamScore)}>Your team ${sc(s.teamScore)}/100</${Pill}><${Pill} tone=${scoreTone(s.enemyScore)}>Enemy team ${sc(s.enemyScore)}/100</${Pill}>
         ${s.badges.map((b) => html`<${Pill} key=${b.label} tone=${b.tone}><${Icon} name=${b.icon} className="h-3.5 w-3.5"/>${b.label}</${Pill}>`)}
       </div>
       <${ObjectiveBoard} s=${s} dragons=${dragons}/>
+      <${Mistakes} s=${s} tl=${tl}/>
       <div className="grid gap-3 lg:grid-cols-2">
         <div className="space-y-3">
           ${tl === undefined ? html`<div className="h-48 animate-pulse rounded-2xl bg-violet-100 dark:bg-white/5"></div>`
@@ -134,6 +137,24 @@
         </div>
       </div>
       <div className="grid gap-3 lg:grid-cols-2"><${TeamTable} rows=${s.team} us me=${s.me.puuid}/><${TeamTable} rows=${s.enemy} me=${s.me.puuid}/></div>
+    </div>`;
+  }
+
+  function Mistakes({ s, tl }) {
+    const { bad, good } = useMemo(() => LC.findMistakes(s, tl ? tl.raw : null, tl), [s.id, tl]);
+    if (!s.sr || s.remake) return null;
+    const Item = ({ x, tone }) => html`<li className="flex gap-2.5">
+      <span className=${'mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg ' + (tone === 'bad' ? 'bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300' : 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300')}><${Icon} name=${x.icon} className="h-4 w-4"/></span>
+      <div><div className="text-sm font-bold">${x.title}</div><div className="text-xs opacity-75">${x.detail}</div></div></li>`;
+    return html`<div className="grid gap-3 md:grid-cols-[1.4fr_1fr]">
+      <div className="rounded-2xl border border-rose-200 bg-rose-50/60 p-3 dark:border-rose-400/20 dark:bg-rose-500/5">
+        <div className="mb-2 flex items-center gap-1.5 text-sm font-black text-rose-700 dark:text-rose-300"><${Icon} name="warning" className="h-4 w-4"/>What to work on${tl === undefined ? html`<span className="text-[11px] font-semibold opacity-60">(reading the timeline…)</span>` : null}</div>
+        ${bad.length ? html`<ul className="space-y-2">${bad.map((x, i) => html`<${Item} key=${i} x=${x} tone="bad"/>`)}</ul>` : html`<p className="text-sm opacity-70">No big mistakes found in this game. Nice!</p>`}
+      </div>
+      <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-400/20 dark:bg-emerald-500/5">
+        <div className="mb-2 flex items-center gap-1.5 text-sm font-black text-emerald-700 dark:text-emerald-300"><${Icon} name="check" className="h-4 w-4"/>What went well</div>
+        ${good.length ? html`<ul className="space-y-2">${good.map((x, i) => html`<${Item} key=${i} x=${x} tone="good"/>`)}</ul>` : html`<p className="text-sm opacity-70">Nothing stood out this time.</p>`}
+      </div>
     </div>`;
   }
 
@@ -170,7 +191,7 @@
         <div className="flex flex-wrap gap-1">${s.items.map((id, i) => { const it = LC.itemById[String(id)]; return it ? html`<${LC.Img} key=${i} src=${it.img} alt=${it.name} title=${it.name} className="h-7 w-7 rounded-lg border-2 border-violet-300/70 dark:border-violet-400/30"/>` : html`<span key=${i} className="h-7 w-7 rounded-lg bg-violet-100 dark:bg-white/5"></span>`; })}</div>
         <${MiniObj} s=${s}/>
         <div className="ml-auto text-right">
-          <${Pill} tone=${scoreTone(s.score)} className="!text-sm"><${Icon} name="paw" className="h-3.5 w-3.5"/>${s.score.toFixed(1)}</${Pill}>
+          <${Pill} tone=${scoreTone(s.score)} className="!text-sm"><${Icon} name="paw" className="h-3.5 w-3.5"/>${sc(s.score)}<span className="text-[10px] opacity-60">/100</span></${Pill}>
           <div className="mt-1 text-[11px] opacity-60">${scoreWord(s.score)}</div>
         </div>
         <${Icon} name="chevronDown" className=${cx('h-5 w-5 text-violet-400 transition-transform', open && 'rotate-180')}/>
@@ -346,7 +367,7 @@
             </div>`}
           <//>
           <${Card} className="anim-rise">
-            <${SectionTitle} icon="chart" sub=${`Last ${st.sums.length} games · ${Math.round(avg((s) => (s.win ? 1 : 0)) * 100)}% wins · average kitty score ${avg((s) => s.score).toFixed(1)}`}>
+            <${SectionTitle} icon="chart" sub=${`Last ${st.sums.length} games · ${Math.round(avg((s) => (s.win ? 1 : 0)) * 100)}% wins · average kitty score ${sc(avg((s) => s.score))}/100`}>
               You vs the average ${st.tierText} player</${SectionTitle}>
             <${RoleCompare} sums=${st.sums} tier=${st.tier} tierText=${st.tierText}/>
             <p className="mt-3 text-[11px] opacity-50">${st.ranked ? '' : 'Unranked, so we compare with Gold. '}Averages are rough estimates per rank and role, not official Riot numbers.</p>

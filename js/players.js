@@ -90,7 +90,7 @@
     ];
     const w = parts.reduce((s, x) => s + x[0], 0);
     const avg = parts.reduce((s, [wt, v]) => s + wt * v, 0) / w;
-    return Math.max(0, Math.min(10, avg * 5.2 + (p.win ? 0.6 : 0)));
+    return Math.max(0, Math.min(100, (avg * 5.2 + (p.win ? 0.6 : 0)) * 10));
   }
 
   /** Turn a match-v5 match into what the UI needs. */
@@ -112,8 +112,11 @@
       return a + b ? acc.concat(a / (a + b)) : acc;
     }, []);
     const obj = objShare.length ? objShare.reduce((a, b) => a + b, 0) / objShare.length : 0.5;
-    const teamScore = Math.max(0, Math.min(10, T.reduce((s, p) => s + p.score, 0) / T.length * 0.75 + obj * 2.5));
-    const enemyScore = Math.max(0, Math.min(10, E.reduce((s, p) => s + p.score, 0) / E.length * 0.75 + (1 - obj) * 2.5));
+    const teamScore = Math.max(0, Math.min(100, T.reduce((s, p) => s + p.score, 0) / T.length * 0.75 + obj * 25));
+    const enemyScore = Math.max(0, Math.min(100, E.reduce((s, p) => s + p.score, 0) / E.length * 0.75 + (1 - obj) * 25));
+    // MVP = best score on the winning team, ACE = best score on the losing team
+    const top = (arr) => arr.reduce((a, b) => (b.score > a.score ? b : a), arr[0]);
+    if (info.gameDuration >= 300) { const W = me.win ? T : E, L = me.win ? E : T; top(W).mvp = true; top(L).ace = true; }
     const cs = me.totalMinionsKilled + me.neutralMinionsKilled;
     const meS = T.find((p) => p.puuid === me.puuid);
     return {
@@ -143,9 +146,8 @@
   const MULTI = ['', '', 'Double kill', 'Triple kill', 'Quadra kill', 'Penta kill'];
   function matchBadges(p, meS, T, E, win) {
     const c = p.challenges || {}, out = [];
-    const all = [...T, ...E].sort((a, b) => b.score - a.score);
-    if (all[0]?.puuid === p.puuid) out.push({ icon: 'trophy', label: 'MVP', tone: 'good' });
-    else if (!win && [...T].sort((a, b) => b.score - a.score)[0]?.puuid === p.puuid) out.push({ icon: 'medal', label: 'Best on team', tone: 'good' });
+    if (meS?.mvp) out.push({ icon: 'trophy', label: 'MVP', tone: 'good' });
+    else if (meS?.ace) out.push({ icon: 'medal', label: 'ACE', tone: 'good' });
     if (p.largestMultiKill >= 2) out.push({ icon: 'burst', label: MULTI[Math.min(5, p.largestMultiKill)], tone: p.largestMultiKill >= 4 ? 'good' : 'violet' });
     if (p.firstBloodKill) out.push({ icon: 'kill', label: 'First blood', tone: 'violet' });
     if (c.soloKills >= 2) out.push({ icon: 'swords', label: c.soloKills + ' solo kills', tone: 'violet' });
@@ -227,8 +229,8 @@
     }
     const sc = sr.map((s) => s.score), mean = sc.reduce((a, b) => a + b, 0) / sc.length;
     const sd = Math.sqrt(sc.reduce((a, b) => a + (b - mean) ** 2, 0) / sc.length);
-    if (sr.length >= 5 && sd <= 0.9) add('scale', 'Consistent', 'good', 'Plays at the same level game after game.');
-    else if (sr.length >= 5 && sd >= 2) add('dice', 'Coin flip', 'violet', 'Some games great, some games... not.');
+    if (sr.length >= 5 && sd <= 9) add('scale', 'Consistent', 'good', 'Plays at the same level game after game.');
+    else if (sr.length >= 5 && sd >= 20) add('dice', 'Coin flip', 'violet', 'Some games great, some games... not.');
     const last = sums.filter((s) => !s.remake).slice(0, 3);
     if (last.length === 3 && last.every((s) => s.win)) add('flame', 'On a win streak', 'good', 'Won the last 3 games.');
     else if (last.length === 3 && last.every((s) => !s.win)) add('catSad', 'Tilt alert', 'bad', 'Lost the last 3 games.');
@@ -257,6 +259,7 @@
     };
     const fmt = (g) => (Math.abs(g) >= 1000 ? (Math.abs(g) / 1000).toFixed(1) + 'k' : Math.abs(Math.round(g))) + ' gold';
     const story = [];
+    let lostLead = null, lostLeadPeak = null;
     (lane ? segs(lane, 'lane', 250) : []).forEach((x) => story.push({
       good: x.st === 'ahead', t: x.st === 'ahead'
         ? `You led your lane from ${x.from}–${x.to} min (peak +${fmt(x.peak)})` : `You were behind your laner from ${x.from}–${x.to} min (down to −${fmt(x.peak)})`,
@@ -264,6 +267,7 @@
     if (lane) {
       const lastLead = lane.reduce((acc, v, i) => (v > 250 && lane[i + 1] !== undefined && lane[i + 1] <= 250 ? i + 1 : acc), null);
       if (lastLead && lane[lane.length - 1] < 0) story.push({ good: false, t: `…and lost that lead around minute ${lastLead}` });
+      if (lastLead && lane[lane.length - 1] < 0) { lostLead = lastLead; lostLeadPeak = Math.round(Math.max(...lane.slice(0, lastLead)) / 10) * 10; }
     }
     segs(team, 'team', 1000).forEach((x) => story.push({
       good: x.st === 'ahead', team: true, t: x.st === 'ahead' ? `Your team was ahead from ${x.from}–${x.to} min (peak +${fmt(x.peak)})` : `Enemy team was ahead from ${x.from}–${x.to} min (up to ${fmt(x.peak)})`,
@@ -272,7 +276,56 @@
     tl.info.frames.forEach((f) => (f.events || []).forEach((e) => {
       if (e.type === 'ELITE_MONSTER_KILL') objectives.push({ min: Math.round(e.timestamp / 60000), us: e.killerTeamId ? e.killerTeamId === s.me.teamId : usIds.includes(e.killerId), what: e.monsterType, sub: e.monsterSubType });
     }));
-    return { team, lane, story, objectives };
+    return { team, lane, story, objectives, lostLead, lostLeadPeak, raw: tl };
+  };
+
+  // ---------------- mistakes & good habits ----------------
+  const mmss = (ms) => { const t = Math.round(ms / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+  const OBJ_NAME = { DRAGON: 'a dragon', BARON_NASHOR: 'Baron', RIFTHERALD: 'Rift Herald', HORDE: 'Voidgrubs', ATAKHAN: 'Atakhan', ELDER_DRAGON: 'Elder Dragon' };
+  /** Things to work on (and things that went well) for one game. tl = slim timeline (optional). */
+  LC.findMistakes = function (s, tl, analysis) {
+    const bad = [], good = [];
+    if (!s.sr || s.remake) return { bad, good };
+    const me = s.me, b = s.bench, min = s.minutes, role = s.role, v = s.v;
+    const add = (arr, icon, title, detail) => arr.push({ icon, title, detail });
+    if (tl) {
+      const pidOf = (puuid) => tl.info.participants.find((x) => x.puuid === puuid)?.participantId;
+      const meId = pidOf(me.puuid);
+      const myTeam = me.teamId;
+      const events = tl.info.frames.flatMap((f) => f.events || []);
+      const deaths = events.filter((e) => e.type === 'CHAMPION_KILL' && e.victimId === meId);
+      const early = deaths.filter((e) => e.timestamp < 14 * 60000);
+      if (early.length >= (role === 'UTILITY' ? 3 : 2)) add(bad, 'skull', `Died ${early.length} times before 14 minutes`, `At ${early.map((e) => mmss(e.timestamp)).join(', ')}. Early deaths hand your lane opponent gold and tower plates. Track the enemy jungler and back off when your lane can't follow.`);
+      // deaths that gave away an objective
+      const enemyObj = events.filter((e) => (e.type === 'ELITE_MONSTER_KILL' && e.killerTeamId && e.killerTeamId !== myTeam) || (e.type === 'BUILDING_KILL' && e.teamId === myTeam));
+      const costly = deaths.map((d) => ({ d, o: enemyObj.find((o) => o.timestamp > d.timestamp && o.timestamp - d.timestamp <= 60000) })).filter((x) => x.o);
+      if (costly.length) add(bad, 'baron', `${costly.length} death${costly.length > 1 ? 's' : ''} right before the enemy took an objective`,
+        costly.slice(0, 3).map(({ d, o }) => `died at ${mmss(d.timestamp)}, enemy took ${o.type === 'BUILDING_KILL' ? (o.buildingType === 'INHIBITOR_BUILDING' ? 'an inhibitor' : 'a tower') : OBJ_NAME[o.monsterType] || 'an objective'} at ${mmss(o.timestamp)}`).join('; ') + '. Stay alive and grouped when an objective is about to spawn.');
+      // died with a lot of unspent gold
+      const rich = deaths.map((d) => ({ d, g: tl.info.frames[Math.floor(d.timestamp / 60000)]?.participantFrames?.[meId]?.currentGold })).filter((x) => x.g >= 1300);
+      if (rich.length) add(bad, 'gold', `Died holding unspent gold ${rich.length > 1 ? rich.length + ' times' : ''}`.trim(), rich.slice(0, 3).map((x) => `${mmss(x.d.timestamp)} with about ${Math.round(x.g / 100) * 100} gold`).join(', ') + '. Recall and buy before you fight: that gold would have been an item component.');
+      // overextending: deaths on the enemy half of the map before 20 minutes
+      const far = deaths.filter((e) => e.timestamp < 20 * 60000 && e.position && (myTeam === 100 ? e.position.x + e.position.y > 16300 : e.position.x + e.position.y < 13300));
+      if (far.length >= 2) add(bad, 'compass', `Died ${far.length} times on the enemy side of the map before 20 minutes`, role === 'JUNGLE' ? 'Invading is great when you know where the enemy jungler is. Without vision it usually ends badly.' : 'That usually means overextending without vision. Push when you know where the enemy jungler is, or ward first.');
+      if (!deaths.length && min >= 20) add(good, 'shield', 'Never died', `A full ${Math.round(min)}-minute game without a single death.`);
+    }
+    if (analysis?.lostLead) add(bad, 'trendDown', `Lost your lane lead around minute ${analysis.lostLead}`, `You were ahead of your lane opponent by up to ${analysis.lostLeadPeak} gold, then fell behind. After getting a lead, play safer, take towers and plates, and don't give shutdown gold.`);
+    if (role !== 'UTILITY' && v.csm < b.cs * 0.82 && min >= 15) {
+      const missed = Math.round((b.cs - v.csm) * min);
+      add(bad, 'wheat', `Low farm: ${v.csm.toFixed(1)} CS/min`, `The average player at your rank gets ${b.cs.toFixed(1)}. That's about ${missed} minions (${Math.round(missed * 21 / 100) * 100} gold) behind. Catch side waves between objectives.`);
+    } else if (role !== 'UTILITY' && v.csm >= b.cs * 1.12) add(good, 'wheat', `Great farm: ${v.csm.toFixed(1)} CS/min`, `Above the ${b.cs.toFixed(1)} average for your rank.`);
+    if (v.vism < b.vis * 0.7 && min >= 15) add(bad, 'eye', `Low vision score (${v.vism.toFixed(2)}/min)`, `The average at your rank is ${b.vis.toFixed(2)}. Use your trinket on cooldown and ward before objectives.`);
+    else if (v.vism >= b.vis * 1.25) add(good, 'eye', 'Great vision', `${v.vism.toFixed(2)} vision score per minute, above the ${b.vis.toFixed(2)} average.`);
+    if ((v.cw || 0) === 0 && min >= 20) add(bad, 'eye', 'No Control Wards', 'Not a single Control Ward in a 20+ minute game. One Control Ward per recall makes objectives much safer.');
+    if (role === 'UTILITY' && me.item6 === 3340 && min >= 15) add(bad, 'search', 'Kept the yellow trinket as a support', 'Supports usually swap to Oracle Lens after the first item to clear enemy vision.');
+    if (!s.win && (me.goldEarned - me.goldSpent) >= 1500) add(bad, 'coin', `Ended the game with ${me.goldEarned - me.goldSpent} unspent gold`, 'Spend your gold before the last fights. Even a component or Elixir helps.');
+    if (v.kp < b.kp - 0.15 && min >= 15) add(bad, 'users', `Low kill participation (${Math.round(v.kp * 100)}%)`, `The average at your rank and role is ${Math.round(b.kp * 100)}%. Your team was fighting without you. Move with them for objectives.`);
+    else if (v.kp >= b.kp + 0.12) add(good, 'users', `In on ${Math.round(v.kp * 100)}% of your team's kills`, 'Always where the action is.');
+    if (v.deaths >= Math.max(7, b.deaths * 1.6)) add(bad, 'skull', `${v.deaths} deaths`, `About ${b.deaths.toFixed(0)} is normal at your rank. Each death gives the enemy gold and map time.`);
+    if ((role === 'MIDDLE' || role === 'BOTTOM') && v.share < b.share * 0.7 && min >= 15) add(bad, 'burst', `Only ${Math.round(v.share * 100)}% of your team's damage`, `As a ${LC.ROLE_NAME[role]} carry you'd normally deal about ${Math.round(b.share * 100)}%. Stay in fights longer from a safe position.`);
+    else if (v.share >= b.share * 1.3 && role !== 'UTILITY') add(good, 'burst', `${Math.round(v.share * 100)}% of your team's damage`, 'You carried the damage.');
+    if (me.challenges?.epicMonsterSteals) add(good, 'hand', 'Stole an epic monster', 'Big smite energy.');
+    return { bad, good };
   };
 
   // ---------------- demo data (when no API key is configured) ----------------

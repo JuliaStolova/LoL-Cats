@@ -1,4 +1,8 @@
-# Static site – no build step needed
+# Static site – no build step needed.
+# The optional Riot API proxy lives in netlify/functions (set RIOT_API_KEY in Site settings → Environment variables).
 [build]
   publish = "."
   command = ""
+
+[functions]
+  directory = "netlify/functions"

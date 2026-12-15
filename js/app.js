@@ -32,7 +32,7 @@
   const PAGES = [
     { id: 'draft', label: 'Draft', glyph: 'draft', color: '#8b5cf6' },
     { id: 'wiki', label: 'Wiki', glyph: 'wiki', color: '#c83e6e' },
-    { id: 'oracle', label: '8-Ball', glyph: 'oracle', color: '#a855f7' },
+    { id: 'players', label: 'Players', glyph: 'players', color: '#a855f7' },
   ];
 
   function Nav({ page, theme, setTheme }) {
@@ -44,9 +44,9 @@
           <span className="hidden font-display text-xl font-bold leading-none text-violet-900 sm:block dark:text-violet-50">LoL<span className="text-wine-500"> Cats</span></span>
         </a>
         <div className="mx-auto flex items-center gap-1 rounded-2xl bg-violet-100/70 p-1 dark:bg-white/5">
-          ${PAGES.map((p) => html`<a key=${p.id} href=${'#/' + p.id} aria-current=${page === p.id ? 'page' : undefined}
+          ${PAGES.map((p) => html`<a key=${p.id} href=${'#/' + p.id} aria-current=${page === p.id || (p.id === 'players' && page === 'oracle') ? 'page' : undefined}
             className=${cx('navlink flex items-center gap-1 whitespace-nowrap rounded-xl px-2 py-1.5 text-sm font-bold transition duration-200 sm:px-4',
-              page === p.id ? 'bg-white text-violet-900 shadow-sm dark:bg-violet-600 dark:text-white' : 'text-violet-800/80 hover:bg-white/60 dark:text-violet-200 dark:hover:bg-white/5')}>
+              page === p.id || (p.id === 'players' && page === 'oracle') ? 'bg-white text-violet-900 shadow-sm dark:bg-violet-600 dark:text-white' : 'text-violet-800/80 hover:bg-white/60 dark:text-violet-200 dark:hover:bg-white/5')}>
             <span className="navcat"><${LC.NavCatIcon} glyph=${p.glyph} color=${p.color}/></span><span className="hidden xs:inline">${p.label}</span></a>`)}
         </div>
         <${ThemeToggle} theme=${theme} setTheme=${setTheme}/>
@@ -107,18 +107,18 @@
     const [theme, setTheme] = LC.useLocalState('theme', () => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
     const [main, setMain] = LC.useLocalState('main', null);
     const parts = useRoute();
-    const page = ['draft', 'wiki', 'oracle'].includes(parts[0]) ? parts[0] : 'draft';
+    const page = ['draft', 'wiki', 'oracle', 'players'].includes(parts[0]) ? parts[0] : 'draft';
     useEffect(() => { document.documentElement.classList.toggle('dark', theme === 'dark'); }, [theme]);
     useEffect(() => { LC.load().then(() => setReady(true)).catch(setErr); }, []);
-    useEffect(() => { document.title = { draft: 'Draft Lab', wiki: 'Kitty Wiki', oracle: '8-Ball Kitty' }[page] + ' · LoL Cats'; }, [page]);
+    useEffect(() => { document.title = { draft: 'Draft Lab', wiki: 'Kitty Wiki', oracle: '8-Ball Kitty', players: 'Players' }[page] + ' · LoL Cats'; }, [page]);
     if (!ready) return html`<${Loading} error=${err}/>`;
     return html`<div className="min-h-screen">
       <${Nav} page=${page} theme=${theme} setTheme=${setTheme}/>
       ${LC.offline && html`<div className="bg-amber-100 px-4 py-2 text-center text-sm font-semibold text-amber-900">Offline kitty mode: Riot's Data Dragon could not be reached, so images and item data are missing.</div>`}
-      <main key=${page} className="page-enter mx-auto max-w-7xl px-3 pb-28 pt-5 sm:px-6">
+      <main key=${page === 'oracle' ? 'players' : page} className="page-enter mx-auto max-w-7xl px-3 pb-28 pt-5 sm:px-6">
         ${page === 'draft' && html`<${LC.DraftPage}/>`}
         ${page === 'wiki' && html`<${LC.WikiPage} parts=${parts}/>`}
-        ${page === 'oracle' && html`<${LC.OraclePage} main=${main} setMain=${setMain}/>`}
+        ${(page === 'oracle' || page === 'players') && html`<${LC.PlayersPage} parts=${parts} main=${main} setMain=${setMain}/>`}
       </main>
       <footer className="mx-auto max-w-7xl px-4 pb-24 text-center text-xs text-violet-900/50 dark:text-violet-100/40">
         Made with 💜 and catnip · Data from Riot Data Dragon ${LC.version ? '(patch ' + LC.version + ')' : ''}<br/>

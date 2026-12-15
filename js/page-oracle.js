@@ -60,7 +60,7 @@
     int: { label: 'INT', tone: 'amber', emoji: '🤡' }, feed: { label: 'FEED', tone: 'wine', emoji: '🍗' }, troll: { label: '???', tone: 'violet', emoji: '😼' },
   };
 
-  LC.OraclePage = function OraclePage({ main, setMain }) {
+  LC.OraclePage = function OraclePage({ main, setMain, noHero }) {
     const [champId, setChampId] = useState(() => main || LC.pick(LC.champions).id);
     const [state, setState] = useState('idle'); // idle | shaking | shown
     const [pred, setPred] = useState(null);
@@ -86,8 +86,8 @@
     const K = pred && KIND[pred.k];
 
     return html`<div>
-      <${LC.Hero} eyebrow="Page 3 · Oracle" title="Magic 8-Ball Kitty" champ=${c}
-        text="Ask the cat whether you'll win your next game. The cat is honest. Brutally. Painfully. Rudely."/>
+      ${!noHero && html`<${LC.Hero} eyebrow="Page 3 · Oracle" title="Magic 8-Ball Kitty" champ=${c}
+        text="Ask the cat whether you'll win your next game. The cat is honest. Brutally. Painfully. Rudely."/>`}
       <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
         <${Card} className="anim-rise relative overflow-hidden">
           <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-violet-400/20 blur-3xl"></div>
@@ -145,9 +145,8 @@
               : html`<p className="text-sm opacity-60">No prophecies yet. Be brave.</p>`}
           <//>
           <${Card} className="anim-rise">
-            <${SectionTitle} icon="🔒">Why no match history?</${SectionTitle}>
-            <p className="text-sm leading-relaxed opacity-80">Reading real match history needs a <b>Riot API key</b>, which must stay secret on a server — Riot doesn't allow it in a public web page, and sites like DPM.lol don't offer a public API. This site is 100% static (GitHub Pages / Netlify / Vercel), so instead of a match-history scorer you get this very honest cat.
-              Pick your main above and it becomes the mascot that follows you around the whole site. 🐾</p>
+            <${SectionTitle} icon="🔎">Want real stats?</${SectionTitle}>
+            <p className="text-sm leading-relaxed opacity-80">The cat guesses. For real match history with scores, lead timelines and rank comparison, open the <a href="#/players" className="font-bold underline">Players</a> tab. Your most played champion becomes the site mascot. 🐾</p>
           <//>
         </div>
       </div>

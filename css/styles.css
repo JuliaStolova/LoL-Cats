@@ -30,12 +30,12 @@ html.dark body {
   45% { transform: translate(-8px, -3px) rotate(-6deg); } 60% { transform: translate(7px, 5px) rotate(5deg); }
   75% { transform: translate(-4px, 2px) rotate(-3deg); } 90% { transform: translate(2px, -1px) rotate(1deg); }
 }
-.anim-rise { animation: rise .45s cubic-bezier(.2, .8, .2, 1) both; }
-.anim-pop { animation: pop .35s cubic-bezier(.2, .8, .2, 1) both; }
+.anim-rise { animation: rise .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+.anim-pop { animation: pop .35s cubic-bezier(.2, .8, .2, 1) backwards; }
 .anim-fade { animation: fade .25s ease both; }
-.anim-reveal { animation: reveal .5s cubic-bezier(.2, .8, .2, 1) both; }
+.anim-reveal { animation: reveal .5s cubic-bezier(.2, .8, .2, 1) backwards; }
 .anim-shake { animation: shake 1s ease-in-out; }
-.page-enter { animation: rise .4s cubic-bezier(.2, .8, .2, 1) both; }
+.page-enter { animation: rise .4s cubic-bezier(.2, .8, .2, 1) backwards; }
 
 /* cats */
 .cat-svg { overflow: visible; }

@@ -255,15 +255,15 @@ Zyra:SJ Locke:MJ`;
     marksman: { boots: "Berserker's Greaves", core: ['Yun Tal Wildarrows', 'Infinity Edge', 'Phantom Dancer'], situational: ["Lord Dominik's Regards", 'Bloodthirster', 'Guardian Angel', 'Mercurial Scimitar', "Runaan's Hurricane", 'Immortal Shieldbow', 'Mortal Reminder'] },
     onhit: { boots: "Berserker's Greaves", core: ['Blade of The Ruined King', "Guinsoo's Rageblade", 'Kraken Slayer'], situational: ["Wit's End", 'Terminus', "Runaan's Hurricane", 'Guardian Angel', "Sterak's Gage", 'Mercurial Scimitar'] },
     mage: { boots: "Sorcerer's Shoes", core: ["Luden's Echo", 'Shadowflame', "Rabadon's Deathcap"], situational: ['Void Staff', "Zhonya's Hourglass", "Banshee's Veil", 'Horizon Focus', 'Morellonomicon', 'Cryptbloom'] },
-    apburst: { boots: "Sorcerer's Shoes", core: ['Stormsurge', 'Shadowflame', "Rabadon's Deathcap"], situational: ["Zhonya's Hourglass", 'Void Staff', "Banshee's Veil", 'Lich Bane', 'Hextech Rocketbelt'] },
-    battlemage: { boots: "Mercury's Treads", core: ["Liandry's Torment", 'Riftmaker', "Rylai's Crystal Scepter"], situational: ["Zhonya's Hourglass", 'Cosmic Drive', "Rabadon's Deathcap", 'Void Staff', 'Abyssal Mask', 'Morellonomicon'] },
+    apburst: { boots: "Sorcerer's Shoes", core: ['Hextech Rocketbelt', 'Shadowflame', "Zhonya's Hourglass"], situational: ["Rabadon's Deathcap", 'Void Staff', "Banshee's Veil", 'Lich Bane', 'Stormsurge', 'Cosmic Drive'] },
+    battlemage: { boots: "Mercury's Treads", core: ['Riftmaker', "Liandry's Torment", 'Cosmic Drive'], situational: ["Zhonya's Hourglass", "Rylai's Crystal Scepter", 'Morellonomicon', "Banshee's Veil", "Rabadon's Deathcap", 'Void Staff'] },
     aponhit: { boots: "Berserker's Greaves", core: ["Nashor's Tooth", 'Riftmaker', "Rabadon's Deathcap"], situational: ['Lich Bane', "Zhonya's Hourglass", 'Void Staff', "Guinsoo's Rageblade", "Banshee's Veil"] },
     adassassin: { boots: 'Ionian Boots of Lucidity', core: ["Youmuu's Ghostblade", 'Profane Hydra', 'Edge of Night'], situational: ["Serylda's Grudge", 'Axiom Arc', 'Hubris', "Lord Dominik's Regards", 'Guardian Angel', 'The Collector'] },
-    bruiser: { boots: 'Plated Steelcaps', core: ['Black Cleaver', "Sterak's Gage", "Death's Dance"], situational: ['Spear of Shojin', 'Sundered Sky', 'Maw of Malmortius', 'Guardian Angel', 'Spirit Visage', 'Trinity Force', 'Titanic Hydra'] },
+    bruiser: { boots: 'Plated Steelcaps', core: ['Trinity Force', "Sterak's Gage", "Death's Dance"], situational: ['Black Cleaver', 'Maw of Malmortius', 'Guardian Angel', 'Spirit Visage', 'Force of Nature', "Dead Man's Plate", 'Sundered Sky', 'Spear of Shojin'] },
     critskirmisher: { boots: "Berserker's Greaves", core: ['Infinity Edge', 'Navori Flickerblade', 'Bloodthirster'], situational: ["Death's Dance", 'Immortal Shieldbow', 'Guardian Angel', 'Mortal Reminder', "Wit's End", 'Trinity Force'] },
-    tank: { boots: 'Plated Steelcaps', core: ['Heartsteel', 'Sunfire Aegis', "Jak'Sho, The Protean"], situational: ['Thornmail', 'Kaenic Rookern', 'Force of Nature', "Randuin's Omen", "Dead Man's Plate", 'Spirit Visage', 'Frozen Heart', 'Unending Despair'] },
-    engagesupport: { boots: 'Plated Steelcaps', support: 'Celestial Opposition', core: ['Locket of the Iron Solari', "Knight's Vow", "Zeke's Convergence"], situational: ['Thornmail', 'Kaenic Rookern', 'Redemption', 'Frozen Heart', 'Abyssal Mask'] },
-    enchanter: { boots: 'Ionian Boots of Lucidity', support: 'Dream Maker', core: ['Moonstone Renewer', 'Ardent Censer', "Shurelya's Battlesong"], situational: ['Redemption', "Mikael's Blessing", 'Staff of Flowing Water', 'Echoes of Helia', 'Imperial Mandate'] },
+    tank: { boots: 'Plated Steelcaps', core: ['Sunfire Aegis', 'Heartsteel', "Jak'Sho, The Protean"], situational: ['Thornmail', "Randuin's Omen", "Warmog's Armor", 'Spirit Visage', 'Force of Nature', 'Frozen Heart', 'Gargoyle Stoneplate', 'Kaenic Rookern'] },
+    engagesupport: { boots: 'Plated Steelcaps', support: 'Celestial Opposition', core: ['Locket of the Iron Solari', "Shurelya's Battlesong", "Knight's Vow"], situational: ['Thornmail', 'Redemption', 'Frozen Heart', "Zeke's Convergence", 'Force of Nature', "Randuin's Omen"] },
+    enchanter: { boots: 'Ionian Boots of Lucidity', support: 'Dream Maker', core: ['Echoes of Helia', "Shurelya's Battlesong", 'Moonstone Renewer'], situational: ["Mikael's Blessing", 'Staff of Flowing Water', 'Ardent Censer', 'Redemption', 'Imperial Mandate'] },
   };
   LC.SUPPORT_ITEM_BY_ARCH = { mage: "Zaz'Zak's Realmspike", battlemage: "Zaz'Zak's Realmspike", apburst: "Zaz'Zak's Realmspike", marksman: 'Bloodsong', adassassin: 'Bloodsong', tank: 'Celestial Opposition', bruiser: 'Celestial Opposition' };
   LC.JUNGLE_PET_BY_ARCH = { tank: 'Mosstomper Seedling', engagesupport: 'Mosstomper Seedling', bruiser: 'Gustwalker Hatchling' };
@@ -350,6 +350,52 @@ Zyra:SJ Locke:MJ`;
       mid: 'Stay with your strongest carry and amplify them. Ward around objectives and buff your team before fights.',
       late: 'Peel, heal and shield. Your #1 rule: keep your hypercarry alive — that\'s how you win.',
     },
+  };
+
+  // role-specific plans: a jungle Lillia should not get lane advice
+  const JG = {
+    carry: {
+      early: 'Full-clear for a fast level 3–4 and farm efficiently — you scale with gold. Only gank lanes that have crowd control and a pushed-in enemy. Invade weak junglers when your lanes have priority.',
+      mid: 'Take every camp you can, then show up for dragons and Grubs/Herald with your item spike. Counter-jungle the side where your laners are winning.',
+      late: 'Flank or clean up after your team engages. Secure Baron/Elder with Smite, and never walk into unwarded fog alone — you are the one with the gold.',
+    },
+    fighter: {
+      early: 'Clear fast, then look for level 3 ganks on lanes with good crowd control. Track the enemy jungler and contest scuttle crabs when your mid/bot can follow.',
+      mid: 'Group for objectives and dive with your laners. Your two-item spike wins most skirmishes — force fights around dragons and towers.',
+      late: 'Dive the backline or peel your carries depending on the fight. Keep Smite for Baron/Elder and look for picks with vision.',
+    },
+    tank: {
+      early: 'Efficient clear, then gank lanes with your crowd control — tanks are strong gankers. Protect your scaling lanes from early dives.',
+      mid: 'Start objectives and fights. Ward deep, set up picks, and always be close to dragon timers.',
+      late: 'Engage when enemy key spells are down, or stay with your carry. Your job: crowd control, vision and Smite on objectives.',
+    },
+    mage: {
+      early: 'Your clear is your strength — farm efficiently and keep tempo. Gank when an enemy laner overextends and your burst can finish the job.',
+      mid: 'Farm your item spike, then use your damage around objectives: zone with spells and look for multi-hit combos in river fights.',
+      late: 'Play from the side of fights and cast as long as you can safely. Smite and hit large groups — your AoE wins teamfights.',
+    },
+  };
+  const SUP = {
+    mage: {
+      early: 'Poke the enemy bot lane whenever they walk up to last-hit, and zone with your abilities. Ward river at 2:30 for the enemy jungler.',
+      mid: 'Rotate with your jungler for dragons. Your damage spells make you a threat in skirmishes — keep vision while you look for picks.',
+      late: 'Stay behind the frontline and poke/zone. Land one big spell in a teamfight, and keep Control Wards on Baron/Elder.',
+    },
+  };
+
+  LC.planFor = function (c, role) {
+    if (role === 'jungle') {
+      const g = ['marksman', 'onhit', 'critskirmisher', 'adassassin', 'apburst'].includes(c.arch) ? 'carry'
+        : ['tank', 'engagesupport'].includes(c.arch) ? 'tank' : ['mage', 'battlemage', 'aponhit', 'enchanter'].includes(c.arch) ? 'mage' : 'fighter';
+      return JG[g];
+    }
+    if (role === 'support') {
+      if (['engagesupport', 'tank', 'bruiser'].includes(c.arch)) return LC.PLAN.engagesupport;
+      if (['enchanter'].includes(c.arch)) return LC.PLAN.enchanter;
+      return SUP.mage;
+    }
+    if (c.arch === 'enchanter' || c.arch === 'engagesupport') return LC.PLAN.mage; // e.g. mid Karma / Lux
+    return LC.PLAN[c.arch];
   };
 
   LC.ROLE_TIPS = {

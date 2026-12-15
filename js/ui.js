@@ -66,16 +66,16 @@
       return () => { window.removeEventListener('keydown', k); document.body.style.overflow = ''; };
     }, [open]);
     if (!open) return null;
-    return html`<div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label=${title}>
+    return ReactDOM.createPortal(html`<div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label=${title}>
       <div className="anim-fade absolute inset-0 bg-[#1a0b1f]/55 backdrop-blur-sm" onClick=${onClose}></div>
       <div className=${'anim-pop relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl border border-violet-200/60 bg-[#fdf9ff] shadow-2xl sm:rounded-3xl dark:border-violet-400/20 dark:bg-[#1d0f26] ' + (wide ? 'max-w-5xl' : 'max-w-lg')}>
         <div className="flex items-center justify-between border-b border-violet-200/60 px-5 py-3 dark:border-violet-400/15">
           <h3 className="font-display text-lg font-bold text-violet-900 dark:text-violet-50">${title}</h3>
           <button onClick=${onClose} className="rounded-xl p-2 text-violet-700 hover:bg-violet-100 dark:text-violet-200 dark:hover:bg-white/10" aria-label="Close">✕</button>
         </div>
-        <div className="overflow-y-auto p-4 sm:p-5">${children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">${children}</div>
       </div>
-    </div>`;
+    </div>`, document.body);
   };
 
   LC.RoleFilter = ({ value, onChange, includeAll = true }) => html`<div className="flex flex-wrap gap-1.5">

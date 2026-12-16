@@ -90,7 +90,7 @@ More recipes (new page, new mistake rule, new test) are in [CONTRIBUTING.md](../
 
 The site runs on **Netlify**:
 
-- Every push to `main` deploys automatically. Netlify detects Next.js and uses its Next.js runtime; `netlify.toml` adds the crawler function.
+- Every push to `main` deploys automatically. `netlify.toml` turns on Netlify's Next.js runtime (`@netlify/plugin-nextjs`, which serves the pages and `/api` routes) and adds the crawler function. Without the plugin, the site deploys as static files and every page returns 404.
 - Set `RIOT_API_KEY` under **Site configuration → Environment variables** (scopes: _Builds_ and _Functions_).
 - Optional variables: `CRAWL_PLATFORMS` (default `euw1,kr,na1`) and `CRAWL_SEEDS` (default `2`).
 - If a build fails, Netlify keeps serving the previous version.

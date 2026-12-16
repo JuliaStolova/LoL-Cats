@@ -1,4 +1,4 @@
-# Netlify builds the Next.js app with its Next.js runtime (added automatically).
+# Netlify builds the Next.js app with its Next.js runtime (the plugin below).
 # Set RIOT_API_KEY under Site configuration → Environment variables.
 [build]
   command = "npm run build"
@@ -11,3 +11,7 @@
 # Extra functions that are not part of Next.js (the scheduled crawler).
 [functions]
   directory = "netlify/functions"
+
+# Netlify's Next.js runtime: serves pages, API routes and server rendering.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

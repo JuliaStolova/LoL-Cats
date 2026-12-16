@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@netlify/functions": "^7.0.0",
+    "@netlify/plugin-nextjs": "^5.16.12",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",

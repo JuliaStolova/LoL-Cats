@@ -29,36 +29,6 @@ export async function handleBuilds(request: Request, store: StatsStore): Promise
       return json({ error: 'bad-request' }, 400);
     return json(await championStats(store, Number(id), group, role, who), 200, 'public, max-age=600');
   }
-  if (op === 'probe') {
-    // TEMPORARY: timing probe for a production-only hang. Remove after use.
-    const t0 = Date.now();
-    const out: Record<string, unknown> = {};
-    const withTimeout = <T,>(p: Promise<T>) => Promise.race([p, new Promise((r) => setTimeout(() => r('TIMEOUT'), 4000))]);
-    for (const g of RANK_GROUPS) {
-      const t = Date.now();
-      const d = await withTimeout(store.get<ChampionDoc>(`t2/${url.searchParams.get('id') || 1}/${g.id}`));
-      out[g.id] = { ms: Date.now() - t, type: d === 'TIMEOUT' ? 'TIMEOUT' : d == null ? 'null' : typeof d, size: d && d !== 'TIMEOUT' ? JSON.stringify(d).length : 0 };
-    }
-    const t = Date.now();
-    const stats = await withTimeout(championStats(store, Number(url.searchParams.get('id') || 1), 'ALL', 'TOP', 'all'));
-    out.stats = { ms: Date.now() - t, timeout: stats === 'TIMEOUT' };
-    const { getStore } = await import('@netlify/blobs');
-    const id = url.searchParams.get('id') || 1;
-    for (const consistency of ['strong', 'eventual'] as const) {
-      const bs = getStore({ name: 'lolcats-builds', consistency });
-      let t1 = Date.now();
-      const g = await withTimeout(bs.get(`t2/${id}/MASTER_PLUS`, { type: 'json' }));
-      out['get_' + consistency] = { ms: Date.now() - t1, v: g === 'TIMEOUT' ? 'TIMEOUT' : g == null ? 'null' : 'object' };
-      t1 = Date.now();
-      const l = (await withTimeout(bs.list({ prefix: `t2/${id}/` }))) as { blobs?: { key: string }[] } | string;
-      out['list_' + consistency] = { ms: Date.now() - t1, v: typeof l === 'string' ? l : l.blobs?.map((b) => b.key) };
-      t1 = Date.now();
-      const m = await withTimeout(bs.getMetadata(`t2/${id}/MASTER_PLUS`));
-      out['meta_' + consistency] = { ms: Date.now() - t1, v: m === 'TIMEOUT' ? 'TIMEOUT' : m == null ? 'null' : 'object' };
-    }
-    out.total = Date.now() - t0;
-    return json(out);
-  }
   if (op === 'bench') {
     const group = url.searchParams.get('group') || 'ALL';
     if (!isRankGroupFilter(group)) return json({ error: 'bad-request' }, 400);

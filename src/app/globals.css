@@ -1,0 +1,245 @@
+/*
+ * Global styles.
+ * Tailwind does almost everything; this file only holds the theme (colors, fonts),
+ * the page background and a few keyframe animations Tailwind can't express.
+ */
+@import 'tailwindcss';
+
+/* "dark:" utilities follow the .dark class on <html> (set by ThemeToggle), not the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: var(--font-fredoka), var(--font-nunito), system-ui, sans-serif;
+  --font-sans: var(--font-nunito), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --breakpoint-xs: 23rem;
+  /* "wine" is the site's second brand color, next to Tailwind's violet */
+  --color-wine-50: #fdf2f6;
+  --color-wine-100: #fbe4ed;
+  --color-wine-200: #f6c4d7;
+  --color-wine-300: #ee96b5;
+  --color-wine-400: #e0628f;
+  --color-wine-500: #c83e6e;
+  --color-wine-600: #a82a57;
+  --color-wine-700: #8a2147;
+  --color-wine-800: #6e1d3b;
+  --color-wine-900: #561a31;
+  --color-wine-950: #33091b;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgba(167, 139, 250, 0.28), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgba(224, 98, 143, 0.18), transparent 60%),
+    linear-gradient(180deg, #fbf6ff 0%, #fdf2f7 100%);
+  background-attachment: fixed;
+}
+html.dark body {
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgba(109, 40, 217, 0.28), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgba(138, 33, 71, 0.3), transparent 60%),
+    linear-gradient(180deg, #150a1c 0%, #1b0b18 100%);
+  color-scheme: dark;
+}
+:focus-visible {
+  outline: 3px solid #a78bfa;
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+::selection {
+  background: #e0628f55;
+}
+
+/* ---------- entrance animations (short & smooth) ---------- */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  70% {
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: scale(0.6) rotate(-12deg);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes shake {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0);
+  }
+  15% {
+    transform: translate(-10px, 4px) rotate(-8deg);
+  }
+  30% {
+    transform: translate(9px, -5px) rotate(7deg);
+  }
+  45% {
+    transform: translate(-8px, -3px) rotate(-6deg);
+  }
+  60% {
+    transform: translate(7px, 5px) rotate(5deg);
+  }
+  75% {
+    transform: translate(-4px, 2px) rotate(-3deg);
+  }
+  90% {
+    transform: translate(2px, -1px) rotate(1deg);
+  }
+}
+.anim-rise {
+  animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.anim-pop {
+  animation: pop 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.anim-fade {
+  animation: fade 0.25s ease both;
+}
+.anim-reveal {
+  animation: reveal 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.anim-shake {
+  animation: shake 1s ease-in-out;
+}
+.page-enter {
+  animation: rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+/* ---------- cats ---------- */
+.cat-svg {
+  overflow: visible;
+}
+.cat-anim .cat-tail {
+  transform-box: view-box;
+  transform-origin: 86px 116px;
+  animation: tail 2.6s ease-in-out infinite;
+}
+.cat-anim .cat-head {
+  transform-box: view-box;
+  transform-origin: 60px 96px;
+  animation: bob 3.2s ease-in-out infinite;
+}
+.cat-anim .cat-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blink 4.5s infinite;
+}
+@keyframes tail {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  50% {
+    transform: rotate(-12deg);
+  }
+}
+@keyframes bob {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  50% {
+    transform: rotate(-3deg) translateY(-1px);
+  }
+}
+@keyframes blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+
+.navlink:hover .navcat svg {
+  animation: wiggle 0.5s ease;
+}
+@keyframes wiggle {
+  25% {
+    transform: rotate(-10deg);
+  }
+  75% {
+    transform: rotate(10deg);
+  }
+}
+
+.heart {
+  animation: heart 1.1s ease-out forwards;
+}
+@keyframes heart {
+  from {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -70px) scale(1.3);
+  }
+}
+
+.loader-cat {
+  animation: bounce-cat 0.9s ease-in-out infinite alternate;
+}
+@keyframes bounce-cat {
+  from {
+    transform: translateY(0) rotate(-6deg);
+  }
+  to {
+    transform: translateY(-14px) rotate(6deg);
+  }
+}
+
+.eightball {
+  transition: transform 0.25s ease;
+}
+.eightball:hover {
+  transform: scale(1.03) rotate(-2deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

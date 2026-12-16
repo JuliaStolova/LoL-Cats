@@ -1,8 +1,9 @@
-# Static site – no build step needed.
-# The optional Riot API proxy lives in netlify/functions (set RIOT_API_KEY in Site settings → Environment variables).
+# Netlify builds the Next.js app with its Next.js runtime (added automatically).
+# Set RIOT_API_KEY under Site configuration → Environment variables.
 [build]
-  publish = "."
-  command = ""
+  command = "npm run build"
+  publish = ".next"
 
+# Extra functions that are not part of Next.js (the scheduled crawler).
 [functions]
   directory = "netlify/functions"

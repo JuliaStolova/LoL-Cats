@@ -15,3 +15,13 @@ export function json(body: unknown, status = 200, cacheControl = 'no-store'): Re
     },
   });
 }
+
+/** Runs a route handler; an unexpected error becomes a logged `500 { error: 'server-error' }` JSON response. */
+export async function safely(name: string, handler: () => Promise<Response>): Promise<Response> {
+  try {
+    return await handler();
+  } catch (e) {
+    console.error(`[${name}] failed`, e);
+    return json({ error: 'server-error', message: e instanceof Error ? e.message : String(e) }, 500);
+  }
+}

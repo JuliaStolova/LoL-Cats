@@ -42,6 +42,20 @@ export async function handleBuilds(request: Request, store: StatsStore): Promise
     const t = Date.now();
     const stats = await withTimeout(championStats(store, Number(url.searchParams.get('id') || 1), 'ALL', 'TOP', 'all'));
     out.stats = { ms: Date.now() - t, timeout: stats === 'TIMEOUT' };
+    const { getStore } = await import('@netlify/blobs');
+    const id = url.searchParams.get('id') || 1;
+    for (const consistency of ['strong', 'eventual'] as const) {
+      const bs = getStore({ name: 'lolcats-builds', consistency });
+      let t1 = Date.now();
+      const g = await withTimeout(bs.get(`t2/${id}/MASTER_PLUS`, { type: 'json' }));
+      out['get_' + consistency] = { ms: Date.now() - t1, v: g === 'TIMEOUT' ? 'TIMEOUT' : g == null ? 'null' : 'object' };
+      t1 = Date.now();
+      const l = (await withTimeout(bs.list({ prefix: `t2/${id}/` }))) as { blobs?: { key: string }[] } | string;
+      out['list_' + consistency] = { ms: Date.now() - t1, v: typeof l === 'string' ? l : l.blobs?.map((b) => b.key) };
+      t1 = Date.now();
+      const m = await withTimeout(bs.getMetadata(`t2/${id}/MASTER_PLUS`));
+      out['meta_' + consistency] = { ms: Date.now() - t1, v: m === 'TIMEOUT' ? 'TIMEOUT' : m == null ? 'null' : 'object' };
+    }
     out.total = Date.now() - t0;
     return json(out);
   }

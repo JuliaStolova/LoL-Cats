@@ -83,10 +83,24 @@ export function makeRecord(match, puuid, items, timeline) {
   const rec = {
     t: info.gameCreation, v: (info.gameVersion || '').split('.').slice(0, 2).join('.'), w: p.win ? 1 : 0, pid: hash(puuid),
     c: p.championId, r: p.teamPosition, it: order.slice(0, 6),
-    bo: [p.item0, p.item1, p.item2, p.item3, p.item4, p.item5, p.item6].find((id) => items.boots.has(id)) || 0,
+    // Season 2026 role quests move boots into a separate role-bound slot (match-v5 `roleBoundItem`)
+    bo: [p.roleBoundItem, p.item0, p.item1, p.item2, p.item3, p.item4, p.item5, p.item6].find((id) => items.boots.has(id)) || 0,
     ru: prim && sub ? [prim.style, ...prim.selections.map((s) => s.perk), sub.style, ...sub.selections.map((s) => s.perk), sp.offense, sp.flex, sp.defense] : null,
     sp: [p.summoner1Id, p.summoner2Id].sort((a, b) => a - b),
   };
+  {
+    const minutes = info.gameDuration / 60, team = info.participants.filter((x) => x.teamId === p.teamId), c = p.challenges || {};
+    const tk = team.reduce((a, x) => a + x.kills, 0), td = team.reduce((a, x) => a + x.totalDamageDealtToChampions, 0);
+    rec.x = {
+      csm: (p.totalMinionsKilled + p.neutralMinionsKilled) / minutes,
+      cs10: c.laneMinionsFirst10Minutes != null ? c.laneMinionsFirst10Minutes + (c.jungleCsBefore10Minutes || 0) : null,
+      gpm: p.goldEarned / minutes, dmgm: p.totalDamageDealtToChampions / minutes,
+      share: c.teamDamagePercentage ?? p.totalDamageDealtToChampions / Math.max(1, td),
+      kp: c.killParticipation ?? (p.kills + p.assists) / Math.max(1, tk),
+      kda: Math.min(20, (p.kills + p.assists) / Math.max(1, p.deaths)), deaths: p.deaths,
+      vism: p.visionScore / minutes, cw: c.controlWardsPlaced ?? p.detectorWardsPlaced ?? 0,
+    };
+  }
   if (timeline) {
     const pid = timeline.info.participants.find((x) => x.puuid === puuid)?.participantId;
     const ev = timeline.info.frames.flatMap((f) => f.events || []).filter((e) => e.participantId === pid);
@@ -230,7 +244,7 @@ export async function crawlOnce({ key, store, platforms = ['euw1'], seedsPerRun 
   const byChamp = {};
   records.forEach((r) => (byChamp[r.c] ||= []).push(r));
   await pool(Object.keys(byChamp), 12, async (c) => {
-    const k = `t/${c}/${G.id}`;
+    const k = `t2/${c}/${G.id}`;
     const doc = (await store.get(k)) || { patch: null, cur: {}, prev: null };
     for (const r of byChamp[c]) {
       let bucket;
@@ -246,6 +260,22 @@ export async function crawlOnce({ key, store, platforms = ['euw1'], seedsPerRun 
     doc.updated = Date.now();
     await store.set(k, doc);
   });
+  // rank averages per role (all players of every game), running totals per patch
+  if (records.length) {
+    const bk = `bench/${G.id}`;
+    const doc = (await store.get(bk)) || { patch: null, cur: {}, prev: null };
+    for (const r of records) {
+      if (!r.x) continue;
+      if (!doc.patch || patchCmp(r.v, doc.patch) > 0) { if (doc.patch) doc.prev = { patch: doc.patch, data: doc.cur }; doc.patch = r.v; doc.cur = {}; }
+      const b = r.v === doc.patch ? doc.cur : doc.prev && r.v === doc.prev.patch ? doc.prev.data : null;
+      if (!b) continue;
+      const S = (b[r.r] ||= { n: 0, cs10n: 0 });
+      S.n++;
+      for (const [k, v] of Object.entries(r.x)) if (v != null && Number.isFinite(v)) { S[k] = (S[k] || 0) + v; if (k === 'cs10') S.cs10n++; }
+    }
+    doc.updated = Date.now();
+    await store.set(bk, doc);
+  }
   state.totals.games += stats.matches;
   state.totals.records += records.length;
   state.totals.seeds += stats.seeds;
@@ -334,7 +364,7 @@ export async function handleBuilds(request, store) {
     const role = url.searchParams.get('role') || '';
     const who = url.searchParams.get('who') === 'best' ? 'best' : 'all';
     if (!/^\d{1,4}$/.test(id) || !(group === 'ALL' || GROUPS.some((g) => g.id === group)) || !ROLES.includes(role)) return json({ error: 'bad-request' }, 400);
-    const docs = await Promise.all(GROUPS.map((g) => store.get(`t/${id}/${g.id}`).then((d) => [g.id, d])));
+    const docs = await Promise.all(GROUPS.map((g) => store.get(`t2/${id}/${g.id}`).then((d) => [g.id, d])));
     // coverage: games per group & lane on the current patch (all players)
     const coverage = {};
     let patch = null;
@@ -348,6 +378,24 @@ export async function handleBuilds(request, store) {
     let A = pick(false), used = patch, previous = false;
     if (A.g < MIN_GAMES) { const B = pick(true); if (B.g > A.g) { A = B; previous = true; used = null; } }
     return json({ id: Number(id), patch, previous, coverage, rec: recommend(A, { group, role, who, patch: previous ? 'previous' : used }) }, 200, 'public, max-age=600');
+  }
+  if (op === 'bench') {
+    // average player per role in one rank group (or all), measured from collected ranked games
+    const group = url.searchParams.get('group') || 'ALL';
+    if (!(group === 'ALL' || GROUPS.some((g) => g.id === group))) return json({ error: 'bad-request' }, 400);
+    const docs = (await Promise.all(GROUPS.filter((g) => group === 'ALL' || g.id === group).map((g) => store.get(`bench/${g.id}`)))).filter(Boolean);
+    const roles = {};
+    for (const d of docs) for (const src of [d.cur, d.prev?.data]) for (const [role, S] of Object.entries(src || {})) {
+      const T = (roles[role] ||= { n: 0, cs10n: 0 });
+      for (const [k, v] of Object.entries(S)) T[k] = (T[k] || 0) + v;
+    }
+    const out = {};
+    for (const [role, T] of Object.entries(roles)) {
+      out[role] = { games: T.n };
+      for (const k of ['csm', 'gpm', 'dmgm', 'share', 'kp', 'kda', 'deaths', 'vism', 'cw']) out[role][k] = T[k] / T.n;
+      out[role].cs10 = T.cs10n ? T.cs10 / T.cs10n : null;
+    }
+    return json({ group, patches: docs.map((d) => d.patch), roles: out }, 200, 'public, max-age=600');
   }
   return json({ error: 'bad-op' }, 400);
 }
